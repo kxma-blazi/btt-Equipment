@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600&display=swap');
+  :root{--ink:#1d2433;--bg:#eef0f4;--card:#fff;--line:#d5d9e2;--pink:#c81e6e;--side:#1d2433}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.5 'IBM Plex Sans Thai',sans-serif;background:var(--bg);color:var(--ink);display:flex;min-height:100vh}
+  nav{width:200px;background:var(--side);color:#fff;padding:16px 10px;flex:none}
+  nav b{display:block;padding:0 10px 14px;font-size:17px}
+  nav button{display:block;width:100%;text-align:left;background:none;border:0;color:#cfd4df;padding:9px 10px}
+  nav button.on{background:var(--pink);color:#fff}
+  main{flex:1;padding:20px;min-width:0}
+  button,input,select,textarea{font:inherit;border-radius:6px;border:1px solid var(--line);padding:6px 10px;background:#fff;color:var(--ink)}
+  button{cursor:pointer}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--pink)}
+  .main{background:var(--pink);border-color:var(--pink);color:#fff}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;align-items:center}
+  .stats{display:flex;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);margin-bottom:16px}
+  .stats div{flex:1;min-width:120px;padding:12px 16px;border-right:1px solid var(--line)}
+  .stats strong{display:block;font-size:28px}
+  .scroll{overflow:auto;max-height:70vh;background:var(--card);border:1px solid var(--line)}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{position:sticky;top:0;background:#f7f8fa}
+  td button{padding:2px 8px;margin:0 4px 2px 0}
+  dialog{border:0;border-radius:10px;width:min(440px,94vw);padding:20px}
+  dialog label{display:block;margin-bottom:8px}
+  dialog label>*{display:block;width:100%}
+  #msg{position:fixed;right:16px;bottom:16px;background:var(--ink);color:#fff;padding:10px 14px;border-radius:8px;display:none;max-width:90vw;z-index:9}
+  @media(max-width:720px){body{display:block}nav{width:auto;display:flex;overflow:auto;padding:8px}nav b{display:none}nav button{width:auto;white-space:nowrap}main{padding:12px}}
+</style>
+</head>
+<body>
+<nav id="nav" hidden></nav>
+<main id="main"></main>
+<dialog id="dlg"></dialog>
+<div id="msg" role="status"></div>
+<script>
+var S={}, D={}, page='dash', rows=[], q='';
+try{S=JSON.parse(sessionStorage.getItem('btt_session'))||{}}catch(e){}
+var $=function(i){return document.getElementById(i)};
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+function say(t){var m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(say.t);say.t=setTimeout(function(){m.style.display='none'},4000)}
+function call(fn,args,ok){
+  say('กำลังทำงาน...');
+  var r=google.script.run.withSuccessHandler(function(x){
+    $('msg').style.display='none';
+    if(x&&x.success===false)return say(x.message);
+    ok(x);
+  }).withFailureHandler(function(e){say(e.message)});
+  r[fn].apply(r,args);
+}
+function act(fn,args){call(fn,args,function(x){say((x&&x.message)||'สำเร็จ');$('dlg').close();load()})}
+function load(){
+  call('getInitialData',[S.token||''],function(d){
+    if(!S.token||d.role==='USER')return loginView();
+    D=d;S.role=d.role;S.name=d.name;menu();show(page);
+  });
+}
+function loginView(){
+  S={};$('nav').hidden=true;
+  $('main').innerHTML='<form id="lf" style="max-width:320px;margin:10vh auto"><h2>เข้าสู่หน้าควบคุม</h2><p><input id="u" placeholder="ADMIN-ชื่อ หรือ IT-ชื่อ" required style="width:100%"></p><p><input id="p" type="password" placeholder="รหัสผ่าน" required style="width:100%"></p><button class="main">เข้าสู่ระบบ</button></form>';
+  $('lf').onsubmit=function(e){e.preventDefault();call('login',[$('u').value,$('p').value],function(x){S=x;try{sessionStorage.setItem('btt_session',JSON.stringify(x))}catch(e){}load()})};
+}
+var PAGES=[['dash','ภาพรวม'],['assets','อุปกรณ์และกล่อง'],['borrows','เบิกและคืน'],['audit','ตรวจสอบข้อมูล'],['people','ผู้เบิก'],['cats','หมวดหมู่'],['locs','สถานที่'],['logs','ประวัติการใช้งาน'],['system','ระบบ',1]];
+function isIT(){return S.role==='IT'}
+function menu(){
+  $('nav').hidden=false;
+  $('nav').innerHTML='<b>BTT ควบคุมระบบ</b>'+PAGES.filter(function(p){return !p[2]||isIT()}).map(function(p){return '<button data-p="'+p[0]+'" class="'+(p[0]===page?'on':'')+'">'+p[1]+'</button>'}).join('')+'<button data-p="out">ออก ('+esc(S.name)+')</button>';
+}
+$('nav').onclick=function(e){
+  var p=e.target.dataset.p;if(!p)return;
+  if(p==='out'){google.script.run.logout(S.token);try{sessionStorage.removeItem('btt_session')}catch(x){}return loginView()}
+  page=p;q='';menu();show(p);
+};
+// ปุ่มในหน้า: เก็บฟังก์ชันไว้ในอาร์เรย์ ไม่ฝังข้อมูลผู้ใช้ลง onclick
+var fns=[];
+function btn(label,fn,cls){fns.push(fn);return '<button type="button" class="'+(cls||'')+'" data-f="'+(fns.length-1)+'">'+label+'</button>'}
+document.addEventListener('click',function(e){var f=e.target.dataset.f;if(f!==undefined)fns[f]()});
+function table(head,data,cells){
+  rows=data;
+  function body(){
+    var h=data.filter(function(r){return !q||String(Array.isArray(r)?r.join(' '):r).toLowerCase().indexOf(q)>=0}).slice(0,500).map(function(r){return '<tr>'+cells(r).map(function(c){return '<td>'+c+'</td>'}).join('')+'</tr>'}).join('');
+    return h||'<tr><td colspan="'+head.length+'">ไม่พบรายการ</td></tr>';
+  }
+  setTimeout(function(){var s=$('q');if(s)s.oninput=function(){q=s.value.toLowerCase();$('tb').innerHTML=body()}});
+  return '<div class="scroll"><table><thead><tr>'+head.map(function(h){return '<th>'+h+'</th>'}).join('')+'</tr></thead><tbody id="tb">'+body()+'</tbody></table></div>';
+}
+var search='<input id="q" placeholder="ค้นหา">';
+function form(title,fields,save){
+  var d=$('dlg');
+  d.innerHTML='<form><h3>'+title+'</h3>'+fields.map(function(f){
+    var k=f[0],v=esc(f[2]),o=f[3];
+    var input=Array.isArray(o)?'<select name="'+k+'">'+o.map(function(x){return '<option'+(x===f[2]?' selected':'')+'>'+esc(x)+'</option>'}).join('')+'</select>':'<input name="'+k+'" type="'+(o||'text')+'" value="'+v+'">';
+    return '<label>'+f[1]+input+'</label>';
+  }).join('')+'<button class="main">บันทึก</button> <button type="button" id="x">ยกเลิก</button></form>';
+  $('x').onclick=function(){d.close()};
+  d.firstChild.onsubmit=function(e){e.preventDefault();var o={};new FormData(e.target).forEach(function(v,k){o[k]=v});save(o)};
+  d.showModal();
+}
+function num(v){return String(v||0).replace(/,/g,'')}
+function editAsset(a){
+  a=a||[];
+  var st=['พร้อมใช้งาน','ถูกยืม','ชำรุด','ส่งซ่อม','สูญหาย'];
+  if(a[13]&&st.indexOf(a[13])<0)st.push(a[13]);
+  form(a[3]?'แก้ไข '+esc(a[3]):'เพิ่มอุปกรณ์',[['assetId','รหัส (เว้นว่างให้รันเอง)',a[3]],['assetName','ชื่อรายการ',a[4]],['assetCat','หมวดหมู่',a[5]],['assetLoc','สถานที่',a[6]],['assetBtt','จำนวน BTT',num(a[10]),'number'],['assetTke','จำนวน TKE',num(a[11]),'number'],['assetMin','ขั้นต่ำ',num(a[8]),'number'],['assetPrice','ราคา/หน่วย',num(a[9])],['assetStatus','สถานะ',a[13]||st[0],st],['assetBox','กล่อง (TOBOX-n)',a[16]],['assetRemark','หมายเหตุ',a[15]]],function(o){
+    o.token=S.token;o.oldAssetId=a[3]||'';act('saveAssetData',[o]);
+  });
+}
+function lookup(type,list){
+  return '<div class="bar">'+search+btn('เพิ่ม',function(){var v=prompt('ชื่อใหม่');if(v)act('addLookupItem',[type,v,S.name,S.token])},'main')+'</div>'+table(['ชื่อ','จัดการ'],list,function(n){return [esc(n),isIT()?btn('เปลี่ยนชื่อ',function(){var v=prompt('ชื่อใหม่',n);if(v)act('renameLookupItem',[type,n,v,S.name,S.token])})+btn('ลบ',function(){if(confirm('ลบ '+n+'?'))act('deleteLookupItem',[type,n,S.name,S.token])}):'เฉพาะ IT']});
+}
+function csv(name,data){
+  var t='\ufeff'+data.map(function(r){return r.map(function(c){c=String(c);if(/^[=+\-@]/.test(c))c="'"+c;return '"'+c.replace(/"/g,'""')+'"'}).join(',')}).join('\n');
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download=name;a.click();
+}
+function auditForm(r){
+  form(r?'แก้ไขรายการ':'เพิ่มรายการ',[['issue','ประเด็น',r&&r[0]],['source','ต้นทาง',r&&r[1]],['code','รหัส',r&&r[2]],['name','ชื่อรายการ',r&&r[3]],['detail','รายละเอียด',r&&r[4]]],function(o){
+    o.token=S.token;
+    if(r){o.row=r[5];o.expectCode=r[2];o.expectName=r[3]}
+    act(r?'updateAuditRow':'addAuditRow',[o,S.name]);
+  });
+}
+var sel={};
+function toggle(c,el){if(el.checked)sel[c]=1;else delete sel[c]}
+document.addEventListener('change',function(e){var c=e.target.dataset.c;if(c!==undefined)toggle(c,e.target)});
+function groupBox(){
+  var c=Object.keys(sel);if(!c.length)return say('ติ๊กเลือกอุปกรณ์ก่อน');
+  var v=prompt('รหัสกล่อง TOBOX-n (เว้นว่าง = เอาออกจากกล่อง)','');
+  if(v!==null){sel={};act('assignBoxToItems',[c,v,S.token])}
+}
+function resize(file,done){
+  var img=new Image();
+  img.onload=function(){var k=Math.min(1,1024/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);done(c.toDataURL('image/jpeg',.8))};
+  img.onerror=function(){say('เปิดไฟล์รูปไม่ได้')};
+  img.src=URL.createObjectURL(file);
+}
+function pics(code){
+  call('listAssetPics',[code,S.token],function(res){
+    var d=$('dlg');
+    function again(x){say(x.message);pics(code)}
+    d.innerHTML='<h3>รูปของ '+esc(code)+'</h3>'+res.pics.map(function(p){return '<p><img src="'+esc(p.url)+'" style="width:110px;height:80px;object-fit:cover"> '+(p.main?'รูปหลัก ':btn('ตั้งเป็นหลัก',function(){call('setMainAssetPic',[code,p.name,S.token],again)}))+btn('ลบ',function(){if(confirm('ลบรูปนี้?'))call('deleteAssetPic',[code,p.name,S.token],again)})+'</p>'}).join('')+'<label>เพิ่มรูป<input type="file" id="f" accept="image/*"></label>'+btn('ปิด',function(){d.close()});
+    $('f').onchange=function(){resize(this.files[0],function(u){call('uploadImageToGitHub',[u,code,S.name,S.token,'add'],again)})};
+    if(!d.open)d.showModal();
+  });
+}
+function takeBack(r,box){
+  form((box?'คืนทั้งกล่อง '+esc(r[14]):'รับคืน '+esc(r[1])),[['who','ผู้คืน',r[6]],['loc','วางไว้ที่','']],function(o){
+    if(box)act('returnBoxAsset',[r[14],r[11],o.who,S.token,'',o.loc]);
+    else act('returnAsset',[r[1],r[11],o.who,o.who,S.token,'',o.loc]);
+  });
+}
+var V={
+dash:function(){
+  var s=D.summary,out=D.borrows.filter(function(r){return r[8]==='กำลังยืม'});
+  var low=D.assets.filter(function(a){return a[14]==='ต้องซื้อเพิ่ม'});
+  return '<div class="stats">'+[['ทั้งหมด',s.total],['พร้อมใช้',s.available],['กำลังยืม',out.length],['ไม่พร้อมใช้',s.unavailable],['ต้องซื้อเพิ่ม',low.length]].map(function(x){return '<div>'+x[0]+'<strong>'+x[1]+'</strong></div>'}).join('')+'</div><h3>ยืมค้างตั้งแต่ 7 วัน</h3>'+table(['รหัส','ผู้เบิก','สถานที่','วันที่เบิก'],out.filter(function(r){var m=/(\d+)\/(\d+)\/(\d+)/.exec(r[4]);return m&&Date.now()-new Date(m[3],m[2]-1,m[1])>=7*864e5}),function(r){return [r[1],r[6],r[7],r[4]].map(esc)})+'<h3>ต้องซื้อเพิ่ม</h3>'+'<div class="scroll">'+(low.map(function(a){return '<div style="padding:6px 10px">'+esc(a[3]+' '+a[4])+' เหลือ '+esc(a[12])+'</div>'}).join('')||'<div style="padding:10px">ไม่มี</div>')+'</div>';
+},
+assets:function(){
+  return '<div class="bar">'+search+btn('เพิ่มอุปกรณ์',function(){editAsset()},'main')+btn('จัดเข้ากล่อง',groupBox)+'</div>'+table(['เลือก','รหัส','ชื่อ','หมวดหมู่','สถานที่','รวม','สถานะ','กล่อง','จัดการ'],D.assets,function(a){
+    return ['<input type="checkbox" data-c="'+esc(a[3])+'"'+(sel[a[3]]?' checked':'')+'>'].concat([a[3],a[4],a[5],a[6],a[12],a[13],a[16]].map(esc),btn('แก้ไข',function(){editAsset(a)})+btn('รูป',function(){pics(a[3])})+(isIT()?btn('ลบ',function(){if(confirm('ลบ '+a[3]+'? (รูปใน GitHub ยังอยู่)'))act('deleteAssetData',[a[3],S.name,S.token,false])}):''));
+  });
+},
+borrows:function(){
+  return '<div class="bar">'+search+'</div>'+table(['รหัส','จำนวน','โครงการ','ผู้เบิก','สถานที่','วันที่เบิก','สถานะ','จัดการ'],D.borrows.slice().reverse(),function(r){
+    return [r[1],r[3],r[2],r[6],r[7],r[4],r[8]+(r[14]?' · '+r[14]+' '+(r[15]||''):'')].map(esc).concat(r[8]==='กำลังยืม'?btn('รับคืน',function(){takeBack(r)})+(r[14]&&r[15]!=='แยกชิ้น'?btn('คืนทั้งกล่อง',function(){takeBack(r,true)}):''):'');
+  });
+},
+audit:function(){
+  return '<div class="bar">'+search+btn('เพิ่มรายการ',function(){auditForm()},'main')+'</div>'+table(['ประเด็น','ต้นทาง','รหัส','ชื่อ','รายละเอียด','จัดการ'],D.audit,function(r){
+    return r.slice(0,5).map(esc).concat(btn('แก้ไข',function(){auditForm(r)})+btn('ลบ',function(){if(confirm('ลบรายการนี้?'))act('deleteAuditRow',[r[5],r[2],r[3],S.name,S.token])}));
+  });
+},
+people:function(){
+  return '<div class="bar">'+search+btn('เพิ่มชื่อ',function(){var v=prompt('ชื่อผู้เบิก');if(v)act('addBorrowerName',[v,S.name,S.token])},'main')+'</div>'+table(['ชื่อ','จัดการ'],D.borrowers,function(n){
+    return [esc(n),btn('เปลี่ยนชื่อ',function(){var v=prompt('ชื่อใหม่',n);if(v)act('renameBorrowerName',[n,v,S.name,S.token])})+(isIT()?btn('ลบ',function(){if(confirm('ลบ '+n+'?'))act('deleteBorrowerName',[n,S.name,S.token])}):'')];
+  });
+},
+cats:function(){return lookup('category',D.categories)},
+locs:function(){return lookup('location',D.locations)},
+logs:function(){
+  call('cpLogs',[S.token],function(l){if(page==='logs')$('main').innerHTML='<h2>ประวัติการใช้งาน</h2><div class="bar">'+search+'</div>'+table(['#','เวลา','ผู้ใช้','กิจกรรม','รายละเอียด'],l,function(r){return r.map(esc)})});
+  return 'กำลังโหลด...';
+},
+system:function(){
+  call('cpStatus',[S.token],function(s){var el=$('st');if(el)el.innerHTML=table(['ค่าลับ','สถานะ'],s,function(r){return r.map(esc)})});
+  var run=function(label,a){return btn(label,function(){if(confirm(label+'?'))act('cpRun',[a,S.token])})};
+  return '<h3>บำรุงรักษา</h3><div class="bar">'+run('ซ่อมสูตรรูป','images')+run('ซ่อมสูตร QR','qr')+run('ตรวจโครงสร้างชีต','sheets')+run('ล้างแคช','cache')+run('ทดสอบ Telegram','telegram')+run('ตั้งรายงานประจำวัน','daily')+'</div><h3>ตั้งค่า</h3><div class="bar">'+btn('ลิงก์ Web App',function(){var v=prompt('ลิงก์ลงท้าย /exec',D.appUrl);if(v)act('saveAppUrl',[v,S.token])})+btn('เปลี่ยนรหัสผ่าน',function(){form('เปลี่ยนรหัสผ่าน',[['role','สิทธิ์','ADMIN',['ADMIN','IT']],['pw','รหัสใหม่ (10 ตัวขึ้นไป)','','password'],['my','รหัส IT ปัจจุบัน','','password']],function(o){act('cpSetPassword',[o.role,o.pw,o.my,S.token])})})+'<a href="'+esc(D.sheetUrl)+'" target="_blank">เปิด Google Sheet</a></div><h3>สำรองข้อมูล</h3><div class="bar">'+btn('อุปกรณ์ .csv',function(){csv('assets.csv',D.assets)})+btn('เบิกคืน .csv',function(){csv('borrows.csv',D.borrows)})+'</div><div id="st"></div>';
+}};
+function show(p){
+  fns=[];q='';
+  var title=PAGES.filter(function(x){return x[0]===p})[0][1];
+  $('main').innerHTML='<div class="bar"><h2 style="margin:0;flex:1">'+title+'</h2>'+btn('รีเฟรช',load)+'</div>'+V[p]();
+}
+load();
+</script>
+</body>
+</html>

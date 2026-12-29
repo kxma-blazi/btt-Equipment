@@ -1,0 +1,240 @@
+<style>
+  :root { --ink: #171a2b; --gold: #c6a35d; }
+  body { background-image: none; }
+  h2 i.fa-boxes-stacked { color: var(--gold) !important; }
+  .card, .table-container { backdrop-filter: none; box-shadow: 0 1px 2px #171a2b14; border-radius: 14px; }
+  .card:hover { transform: none; border-color: var(--gold); box-shadow: 0 6px 18px #171a2b1a; }
+  .card h3 { font-size: 1.9rem; font-variant-numeric: tabular-nums; }
+  .card .rounded-4 { background: #c6a35d1f !important; color: var(--gold) !important; }
+  .card.stat-click.active { outline: 2px solid var(--gold); }
+  .table-container { border-top: 3px solid var(--gold); padding: 20px; }
+  .table thead th { text-transform: none; letter-spacing: 0; white-space: nowrap; }
+  .table td { padding-top: 10px; padding-bottom: 10px; font-variant-numeric: tabular-nums; }
+  .btn { border-radius: 10px; }
+  .btn-btt, .nav-pills .nav-link.active { background: var(--ink); color: #f6e7c1; box-shadow: none; }
+  .btn-btt:hover { background: #262b45; color: #fff; box-shadow: none; }
+  body.dark-mode .btn-btt, body.dark-mode .nav-pills .nav-link.active { background: var(--gold); color: var(--ink); }
+  .badge, .badge-available, .badge-borrowed, .badge-repair { box-shadow: none; border-radius: 7px; }
+  .badge-available { background: #13795b; }
+  .badge-borrowed { background: #8a5a00; }
+  .badge-repair { background: #b4232f; }
+  .form-control:focus, .form-select:focus { border-color: var(--gold); box-shadow: 0 0 0 3px #c6a35d40; }
+  .modal-content { border-radius: 16px; backdrop-filter: none; }
+  .nav-pills { border-radius: 14px; backdrop-filter: none; box-shadow: none; }
+  .asset-img:hover { transform: none; }
+  .floating-borrow-bar { border-color: var(--gold); }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+  .pic-card { width: 132px; }
+  .pic-card img { width: 100%; height: 96px; object-fit: cover; border-radius: 10px; }
+</style>
+
+<script>
+  ;(function () {
+    var current = '', seq = 0, busy = false
+
+    function fail(e) {
+      Swal.fire('ทำรายการไม่สำเร็จ', (e && e.message) || String(e), 'error')
+    }
+
+    // ทำงานทีละอย่าง กันกดซ้ำ และเช็กผลจากเซิร์ฟเวอร์ทุกครั้ง
+    async function run(title, job) {
+      if (busy) return
+      busy = true
+      Swal.fire({ title: title, allowOutsideClick: false, allowEscapeKey: false,
+        didOpen: () => Swal.showLoading() })
+      try {
+        await job()
+        toast('success', 'บันทึกรูปแล้ว')
+      } catch (e) {
+        fail(e)
+      } finally {
+        busy = false
+        window.loadPicManager(current)
+        loadData()
+      }
+    }
+
+    async function api() {
+      var res = await gsRun.apply(null, arguments)
+      if (!res || !res.success) throw new Error((res && res.message) || 'ไม่สำเร็จ')
+      return res
+    }
+
+    window.loadPicManager = function (code) {
+      var box = document.getElementById('picManager'),
+        grid = document.getElementById('picGrid'),
+        id = ++seq
+      current = code
+      if (!can('ADMIN')) return box.classList.add('d-none')
+      box.classList.remove('d-none')
+      grid.innerHTML = '<span class="spinner-border spinner-border-sm"></span>'
+      api('listAssetPics', code, session.token)
+        .then(function (res) {
+          if (id !== seq) return // ผลของรายการเก่า ทิ้ง
+          document.getElementById('picCount').textContent = res.pics.length
+          document.getElementById('imagePreview').src = res.pics.length
+            ? res.pics[0].url : 'https://placehold.co/150x150?text=No+Image'
+          grid.innerHTML = res.pics.map(function (p) {
+            var n = escapeHtml(p.name)
+            return '<div class="pic-card"><img src="' + escapeHtml(p.url) + '">' +
+              '<div class="d-flex justify-content-center gap-1 mt-1">' +
+              (p.main ? '<span class="badge bg-success align-self-center">หลัก</span>'
+                : '<button type="button" class="btn btn-sm btn-outline-secondary" data-pic="main" data-name="' + n + '" title="ตั้งเป็นรูปหลัก"><i class="fa-solid fa-star"></i></button>') +
+              '<label class="btn btn-sm btn-outline-primary" title="เปลี่ยนรูปนี้"><i class="fa-solid fa-rotate"></i><input type="file" accept="image/*" hidden data-name="' + n + '"></label>' +
+              '<button type="button" class="btn btn-sm btn-outline-danger" data-pic="del" data-name="' + n + '" title="ลบรูปนี้"><i class="fa-solid fa-trash"></i></button>' +
+              '</div></div>'
+          }).join('')
+        })
+        .catch(function (e) {
+          if (id === seq) grid.textContent = 'โหลดรูปไม่สำเร็จ: ' + e.message
+        })
+    }
+
+    document.getElementById('picGrid').addEventListener('click', async function (e) {
+      var b = e.target.closest('[data-pic]')
+      if (!b) return
+      var del = b.dataset.pic === 'del', name = b.dataset.name, code = current
+      if (del && !(await Swal.fire({ title: 'ลบรูปนี้?', icon: 'warning',
+        showCancelButton: true, confirmButtonText: 'ลบรูป', cancelButtonText: 'เก็บไว้' })).isConfirmed) return
+      run(del ? 'กำลังลบรูป...' : 'กำลังตั้งรูปหลัก...', () =>
+        api(del ? 'deleteAssetPic' : 'setMainAssetPic', code, name, session.token))
+    })
+
+    document.getElementById('picGrid').addEventListener('change', function (e) {
+      var input = e.target, file = input.files && input.files[0], code = current
+      if (!file) return
+      run('กำลังเปลี่ยนรูป...', async () =>
+        api('replaceAssetPic', code, input.dataset.name, await resizeToJpeg(file), session.token))
+    })
+
+    var addPics = window.handleImageUpload
+    window.handleImageUpload = function (input) {
+      var code = document.getElementById('oldAssetId').value.trim()
+      if (!code) return addPics(input) // รายการใหม่: พักรูปไว้ก่อนเหมือนเดิม
+      var files = Array.from(input.files || [])
+      input.value = ''
+      if (!files.length) return
+      current = code
+      run('กำลังอัปโหลด ' + files.length + ' รูป...', async function () {
+        for (var f of files)
+          await api('uploadImageToGitHub', await resizeToJpeg(f), code, getOperator(), session.token, 'add')
+      })
+    }
+
+    // ช่อง "เพิ่มรูปเพิ่มเติม" ไม่จำเป็นแล้ว: เลือกไฟล์ = เพิ่ม, ปุ่มหมุน = เปลี่ยน
+    document.getElementById('imgAddWrap').style.display = 'none'
+
+    // รายการใหม่: ถ้าบันทึกข้อมูลผ่านแต่รูปไม่ผ่าน ต้องแจ้ง ไม่เงียบ
+    var rawRun = window.gsRun
+    window.gsRun = function (fn) {
+      var p = rawRun.apply(this, arguments)
+      if (fn === 'uploadImageToGitHub' && savingAsset)
+        p.then(function (r) {
+          if (!r || !r.success)
+            setTimeout(() => fail('บันทึกข้อมูลแล้ว แต่อัปโหลดรูปไม่สำเร็จ: ' + ((r && r.message) || '')), 1800)
+        })
+      return p
+    }
+  })()
+</script>
+
+<div id="qrFileTmp" style="position:fixed;left:-9999px;top:0;width:800px"></div>
+<script>
+  ;(function () {
+    var starting = null
+    var reader = document.getElementById('qr-reader')
+    var stopBtn = document.getElementById('btnStopScanner')
+
+    var note = document.createElement('div')
+    note.className = 'small text-danger mb-2'
+    var photo = document.createElement('label')
+    photo.className = 'btn btn-outline-primary w-100 mb-2'
+    photo.innerHTML = '<i class="fa-solid fa-image me-1"></i> ถ่ายรูป QR (ใช้เมื่อกล้องสดไม่ขึ้น)' +
+      '<input type="file" accept="image/*" capture="environment" hidden>'
+    stopBtn.after(note, photo)
+
+    function show(on) {
+      reader.style.display = stopBtn.style.display = on ? 'block' : 'none'
+    }
+
+    function hit(text) {
+      var code = extractCode(text), now = Date.now()
+      // ค้างกล้องไว้ที่ป้ายเดิมจะไม่นับซ้ำ ต้องเลื่อนออกเกิน 2 วินาทีก่อน
+      var same = code === lastScan.code && now - lastScan.t < 2000
+      lastScan = { code: code, t: now }
+      if (same || boxAsking) return
+      if (navigator.vibrate) navigator.vibrate(80)
+      var box = boxByKey(code)
+      if (box) addBoxToCart(box.code)
+      else addItemSmart(code)
+    }
+
+    function why(e) {
+      var m = String((e && (e.name + ' ' + e.message)) || e)
+      if (/NotAllowed|Permission/i.test(m)) return 'เบราว์เซอร์ไม่อนุญาตให้ใช้กล้อง'
+      if (/NotFound|Overconstrained/i.test(m)) return 'ไม่พบกล้องที่ใช้ได้'
+      if (/NotReadable/i.test(m)) return 'แอปอื่นกำลังใช้กล้องอยู่'
+      return 'เปิดกล้องไม่ได้: ' + m
+    }
+
+    window.startQrScanner = async function () {
+      if (starting || (html5QrCode && html5QrCode.isScanning)) return
+      note.textContent = ''
+      if (!window.Html5Qrcode) {
+        note.textContent = 'โหลดตัวสแกนไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วรีเฟรชหน้า'
+        return
+      }
+      show(true)
+      html5QrCode = html5QrCode || new Html5Qrcode('qr-reader')
+      var config = {
+        fps: 12,
+        qrbox: function (w, h) {
+          var s = Math.max(50, Math.floor(Math.min(w, h) * 0.75))
+          return { width: s, height: s }
+        }
+      }
+      try {
+        starting = html5QrCode.start({ facingMode: 'environment' }, config, hit, function () {})
+          .catch(async function (first) {
+            // บางเครื่องไม่รู้จักกล้องหลัง: ลองกล้องตัวสุดท้ายในรายการ
+            var cams = await Html5Qrcode.getCameras()
+            if (!cams.length) throw first
+            return html5QrCode.start(cams[cams.length - 1].id, config, hit, function () {})
+          })
+        await starting
+      } catch (e) {
+        show(false)
+        note.textContent = why(e) + ' กดปุ่มถ่ายรูป QR ด้านล่างแทนได้'
+      } finally {
+        starting = null
+      }
+    }
+
+    window.stopQrScanner = async function () {
+      try {
+        if (starting) await starting
+        if (html5QrCode && html5QrCode.isScanning) await html5QrCode.stop()
+      } catch (e) {}
+      show(false)
+    }
+
+    photo.querySelector('input').addEventListener('change', async function () {
+      var file = this.files[0]
+      this.value = ''
+      if (!file) return
+      await window.stopQrScanner()
+      note.textContent = ''
+      try {
+        var text = await new Html5Qrcode('qrFileTmp').scanFile(file, false)
+        lastScan = { code: '', t: 0 }
+        hit(text)
+      } catch (e) {
+        note.textContent = 'อ่าน QR จากรูปไม่ได้ ถ่ายใหม่ให้ป้ายชัดและเต็มกรอบขึ้น'
+      }
+    })
+
+    // ปิดหน้าต่างด้วยวิธีไหน กล้องก็ต้องดับ
+    document.getElementById('borrowModal')
+      .addEventListener('hidden.bs.modal', function () { window.stopQrScanner() })
+  })()
+</script>

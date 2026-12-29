@@ -1,0 +1,3206 @@
+<!-- =====================================================================
+     File: QuickUX.html — BTT Field Tool Pro Max UI/UX & Speed Upgrade
+     วิธีใช้: วางไฟล์ชื่อ QuickUX ใน Apps Script Editor แล้วเพิ่ม
+     <?!= include('QuickUX'); ?> ก่อนปิด </body> ใน Index.html
+     ===================================================================== -->
+<script id="btt-qr-config">
+  // =====================================================================
+  // สวิตช์เปิด-ปิดฟีเจอร์ QR ทั้งหมด (ไม่ต้องลบโค้ดเดิมใน Index.html)
+  //   • BTT_ENABLE_QR      : false = ปิด/ซ่อนสแกน QR ทั้งหมด | true = เปิดใช้งานกลับมา
+  //   • BTT_HIDE_QR_COLUMN : true  = ซ่อนคอลัมน์ QR ในตาราง (มีผลเฉพาะตอนปิด QR)
+  //   • BTT_HIDE_PRINT_QR  : true  = ซ่อนปุ่มพิมพ์ QR ทั้งหมด (ปรับเป็น false ได้ก่อนเปิดสแกน
+  //                                  ถ้าต้องการเริ่มพิมพ์สติ๊กเกอร์/แผ่นรวม QR เตรียมไว้)
+  // =====================================================================
+  window.BTT_ENABLE_QR = false;
+  window.BTT_HIDE_QR_COLUMN = true;
+  window.BTT_HIDE_PRINT_QR = true;
+
+  (function syncQrBodyFlags() {
+    function apply() {
+      if (!document.body) return;
+      var enableQr = window.BTT_ENABLE_QR !== false;
+      var hideCol = !enableQr && window.BTT_HIDE_QR_COLUMN !== false;
+      var hidePrint = !enableQr && window.BTT_HIDE_PRINT_QR !== false;
+      document.body.classList.toggle('btt-qr-off', !enableQr);
+      document.body.classList.toggle('btt-qr-col-off', hideCol);
+      document.body.classList.toggle('btt-qr-print-off', hidePrint);
+    }
+    window.bttSyncQrFlags = apply;
+    apply();
+    if (!document.body) {
+      document.addEventListener('DOMContentLoaded', apply);
+    }
+  })();
+</script>
+
+<style id="btt-quickux-css">
+  :root {
+    --ux-radius: 18px;
+    --ux-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --ux-surface: rgba(255, 255, 255, 0.92);
+    --ux-surface-2: #f8fafc;
+    --ux-border: rgba(226, 232, 240, 0.95);
+    --ux-shadow: 0 10px 28px -10px rgba(15, 23, 42, 0.12);
+    --ux-shadow-hover: 0 16px 34px -10px rgba(236, 72, 153, 0.24);
+  }
+
+  body.dark-mode {
+    --ux-surface: rgba(15, 23, 42, 0.94);
+    --ux-surface-2: rgba(30, 41, 59, 0.72);
+    --ux-border: rgba(71, 85, 105, 0.45);
+    --ux-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.52);
+    --ux-shadow-hover: 0 16px 34px -10px rgba(236, 72, 153, 0.32);
+  }
+
+  /* รักษาการซ่อนจาก applyRole()/hidden เสมอ */
+  [hidden] {
+    display: none !important;
+  }
+
+  /* ตัวเลขคม เรียงหลักตรงกัน */
+  #statTotal, #statAvailable, #statRepair, #statFixing, #statBorrowed, #statLowStock,
+  #assetTable td, #borrowTableBody td, .ux-kpi-num, .ux-stock-val, .ux-live-badge {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ลดความหน่วงเวลาเลื่อนตารางบนมือถือ (ไม่ใช้ backdrop-filter บนทุกแถว) */
+  .table-container {
+    backdrop-filter: none !important;
+    contain: layout style;
+    border-radius: 22px !important;
+    box-shadow: var(--ux-shadow) !important;
+  }
+
+  /* ----- 1. Topbar Polish ----- */
+  .ux-topbar {
+    background: var(--ux-surface);
+    border: 1px solid var(--ux-border);
+    border-radius: 22px;
+    padding: 14px 18px !important;
+    box-shadow: var(--ux-shadow);
+    flex-wrap: wrap;
+    gap: 12px;
+    position: relative;
+  }
+  .ux-topbar h2 {
+    font-size: 1.32rem;
+    font-weight: 700;
+    margin-bottom: 2px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .ux-brand-mark {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05rem;
+    box-shadow: 0 8px 20px -4px rgba(236, 72, 153, 0.55);
+    flex-shrink: 0;
+  }
+  .ux-topbar .btn {
+    border-radius: 12px !important;
+    font-size: 0.84rem;
+    padding: 0.42rem 0.78rem;
+  }
+
+  /* ----- 2. Hero Quick Action Strip (4 ปุ่มลัดหน้างาน) ----- */
+  .ux-quick-actions {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .ux-qa-btn {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: var(--ux-radius);
+    border: 1px solid var(--ux-border);
+    background: var(--ux-surface);
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: var(--ux-shadow);
+    transition: transform 0.22s var(--ux-ease), box-shadow 0.22s var(--ux-ease), border-color 0.22s;
+    overflow: hidden;
+  }
+  .ux-qa-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--ux-shadow-hover);
+    border-color: rgba(236, 72, 153, 0.45);
+  }
+  .ux-qa-btn:active {
+    transform: scale(0.98);
+  }
+  .ux-qa-btn.ux-qa-primary {
+    background: linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%);
+    color: #fff;
+    border-color: transparent;
+    box-shadow: 0 12px 26px -8px rgba(236, 72, 153, 0.55);
+  }
+  .ux-qa-btn.ux-qa-primary .ux-qa-sub {
+    color: rgba(255, 255, 255, 0.88) !important;
+  }
+  .ux-qa-btn.ux-qa-primary .ux-qa-icon {
+    background: rgba(255, 255, 255, 0.22);
+    color: #fff;
+  }
+  .ux-qa-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    flex-shrink: 0;
+  }
+  .ux-qa-icon.ico-green { background: rgba(16, 185, 129, 0.14); color: #059669; }
+  .ux-qa-icon.ico-amber { background: rgba(245, 158, 11, 0.15); color: #d97706; }
+  .ux-qa-icon.ico-sky { background: rgba(56, 189, 248, 0.15); color: #0284c7; }
+  body.dark-mode .ux-qa-icon.ico-green { color: #34d399; }
+  body.dark-mode .ux-qa-icon.ico-amber { color: #fbbf24; }
+  body.dark-mode .ux-qa-icon.ico-sky { color: #38bdf8; }
+
+  .ux-qa-title {
+    font-weight: 700;
+    font-size: 0.96rem;
+    line-height: 1.2;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .ux-qa-sub {
+    font-size: 0.77rem;
+    color: #64748b;
+    margin-top: 2px;
+    line-height: 1.25;
+  }
+  body.dark-mode .ux-qa-sub {
+    color: var(--tx-mute, #94a3b8);
+  }
+  .ux-qa-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #fff;
+    background: #ec4899;
+  }
+  .ux-qa-badge.bg-amber { background: #f59e0b; color: #0f172a; }
+  .ux-qa-badge.is-zero { display: none; }
+
+  /* ----- 3. KPI Cards Compact & Crisp ----- */
+  .stat-click {
+    border-radius: 18px !important;
+    transition: transform 0.2s var(--ux-ease), box-shadow 0.2s var(--ux-ease), outline-color 0.2s !important;
+  }
+  .stat-click:hover {
+    transform: translateY(-3px) !important;
+  }
+  .stat-click.active {
+    outline: 2.5px solid #ec4899 !important;
+    outline-offset: 2px;
+    box-shadow: 0 12px 28px -8px rgba(236, 72, 153, 0.38) !important;
+  }
+
+  /* ----- 4. Live Tab Badges ----- */
+  .ux-live-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 19px;
+    padding: 0 6px;
+    margin-left: 6px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    background: #f59e0b;
+    color: #0f172a;
+    vertical-align: middle;
+  }
+  .ux-live-badge.ux-badge-danger {
+    background: #ef4444;
+    color: #fff;
+  }
+  .nav-link.active .ux-live-badge {
+    background: rgba(255, 255, 255, 0.92);
+    color: #db2777;
+  }
+
+  /* ----- 5. Search Hint, Quick Chips & View Switcher ----- */
+  .ux-search-wrap {
+    position: relative;
+  }
+  .ux-kbd-hint {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #64748b;
+    background: rgba(148, 163, 184, 0.16);
+    border: 1px solid rgba(148, 163, 184, 0.32);
+    border-radius: 7px;
+    padding: 1px 7px;
+    pointer-events: none;
+  }
+  body.dark-mode .ux-kbd-hint {
+    color: var(--tx-mute, #94a3b8);
+    background: rgba(148, 163, 184, 0.12);
+    border-color: rgba(148, 163, 184, 0.25);
+  }
+  .ux-search-wrap #searchInput {
+    padding-right: 48px !important;
+  }
+
+  .ux-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .ux-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .ux-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    border: 1px solid var(--ux-border);
+    background: var(--ux-surface-2);
+    color: #334155;
+    cursor: pointer;
+    transition: all 0.16s var(--ux-ease);
+    white-space: nowrap;
+  }
+  body.dark-mode .ux-chip {
+    color: var(--tx-soft, #cbd5e1);
+    background: rgba(30, 41, 59, 0.72);
+  }
+  .ux-chip:hover {
+    border-color: #ec4899;
+    color: #db2777;
+  }
+  body.dark-mode .ux-chip:hover {
+    color: #f9a8d4;
+  }
+  .ux-chip.active {
+    background: linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%);
+    border-color: transparent;
+    color: #fff !important;
+    box-shadow: 0 4px 14px -4px rgba(236, 72, 153, 0.55);
+  }
+
+  .ux-view-toggle {
+    display: inline-flex;
+    background: var(--ux-surface-2);
+    border: 1px solid var(--ux-border);
+    border-radius: 12px;
+    padding: 3px;
+    gap: 2px;
+    margin-left: auto;
+  }
+  .ux-vt-btn {
+    border: none;
+    background: transparent;
+    color: #64748b;
+    padding: 5px 11px;
+    border-radius: 9px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: all 0.16s;
+  }
+  body.dark-mode .ux-vt-btn {
+    color: var(--tx-mute, #94a3b8);
+  }
+  .ux-vt-btn.active {
+    background: #fff;
+    color: #db2777;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  }
+  body.dark-mode .ux-vt-btn.active {
+    background: #1e293b;
+    color: #f9a8d4;
+  }
+
+  /* ----- 6. Card Grid View (เร็ว + สวยบนมือถือ & แท็บเล็ต) ----- */
+  .ux-card-grid {
+    display: none;
+    grid-template-columns: repeat(auto-fill, minmax(252px, 1fr));
+    gap: 14px;
+    margin-top: 4px;
+  }
+  body.ux-mode-cards .ux-card-grid {
+    display: grid;
+  }
+  body.ux-mode-cards #uxAssetTableWrap {
+    display: none !important;
+  }
+
+  .ux-item-card {
+    background: var(--ux-surface);
+    border: 1px solid var(--ux-border);
+    border-radius: 18px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 6px 18px -10px rgba(15, 23, 42, 0.12);
+    transition: transform 0.18s var(--ux-ease), border-color 0.18s, box-shadow 0.18s;
+    position: relative;
+  }
+  .ux-item-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--ux-shadow-hover);
+    border-color: rgba(236, 72, 153, 0.4);
+  }
+  .ux-item-card.is-selected {
+    border-color: #ec4899;
+    box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.35), 0 10px 24px -10px rgba(236, 72, 153, 0.35);
+    background: linear-gradient(180deg, rgba(236, 72, 153, 0.06) 0%, var(--ux-surface) 60%);
+  }
+
+  .ux-card-top {
+    display: flex;
+    gap: 11px;
+    align-items: flex-start;
+  }
+  .ux-card-thumb {
+    width: 72px;
+    height: 72px;
+    border-radius: 14px;
+    object-fit: cover;
+    border: 1px solid var(--ux-border);
+    background: #e2e8f0;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .ux-card-head {
+    flex: 1;
+    min-width: 0;
+  }
+  .ux-card-code-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 3px;
+  }
+  .ux-card-code {
+    font-weight: 700;
+    font-size: 0.86rem;
+    color: #db2777;
+    word-break: break-all;
+  }
+  body.dark-mode .ux-card-code {
+    color: #f472b6;
+  }
+  .ux-card-pick {
+    width: 20px;
+    height: 20px;
+    cursor: pointer;
+    accent-color: #ec4899;
+    flex-shrink: 0;
+  }
+  .ux-card-name {
+    font-weight: 600;
+    font-size: 0.92rem;
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .ux-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 4px;
+    font-size: 0.74rem;
+    color: #64748b;
+  }
+  body.dark-mode .ux-card-meta {
+    color: var(--tx-mute, #94a3b8);
+  }
+  .ux-meta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--ux-surface-2);
+    border: 1px solid var(--ux-border);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ux-card-status-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .ux-stock-strip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.76rem;
+    background: var(--ux-surface-2);
+    border: 1px solid var(--ux-border);
+    padding: 3px 9px;
+    border-radius: 10px;
+  }
+  .ux-stock-val {
+    font-weight: 700;
+  }
+  .ux-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    padding-top: 8px;
+    border-top: 1px dashed var(--ux-border);
+  }
+  .ux-card-actions .btn {
+    border-radius: 10px !important;
+    font-size: 0.79rem;
+    padding: 0.36rem 0.68rem;
+  }
+  .ux-card-actions .btn:first-child {
+    flex: 1 1 auto;
+  }
+  .ux-card-extra {
+    margin-top: 2px;
+  }
+  .ux-card-empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 38px 18px;
+    color: #64748b;
+    border: 1px dashed var(--ux-border);
+    border-radius: 18px;
+    background: var(--ux-surface-2);
+  }
+  .ux-load-more-wrap {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 6px 0 4px;
+  }
+
+  /* ----- 7. Table Polish ----- */
+  #assetTable tbody tr {
+    transition: background-color 0.14s ease;
+  }
+  #assetTable tbody tr:hover {
+    background-color: rgba(236, 72, 153, 0.055);
+  }
+  body.dark-mode #assetTable tbody tr:hover {
+    background-color: rgba(236, 72, 153, 0.1);
+  }
+  #assetTable tbody td:last-child,
+  #borrowTableBody td:last-child {
+    white-space: nowrap;
+  }
+
+  /* ----- 8. Borrow Modal 2-Column Workspace + Nested TOBOX Card ----- */
+  #borrowModal .modal-content {
+    background: #ffffff !important;
+    color: #0f172a;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 1px solid rgba(226, 232, 240, 0.95);
+    border-radius: 22px !important;
+    overflow: hidden;
+  }
+  body.dark-mode #borrowModal .modal-content {
+    background: #0f172a !important;
+    color: #f8fafc;
+    border-color: rgba(71, 85, 105, 0.65);
+  }
+
+  @media (min-width: 992px) {
+    #borrowModal.ux-borrow-upgraded .modal-dialog {
+      max-width: 990px !important;
+      width: 95vw !important;
+      margin: 1rem auto !important;
+    }
+    #borrowModal.ux-borrow-upgraded .modal-content {
+      border-radius: 22px !important;
+      overflow: hidden;
+    }
+    #borrowModal.ux-borrow-upgraded .modal-body.ux-grid {
+      display: grid !important;
+      grid-template-columns: 1.06fr 1fr !important;
+      column-gap: 22px !important;
+      row-gap: 10px !important;
+      align-items: start !important;
+      max-height: calc(100vh - 170px) !important;
+      overflow-y: auto !important;
+      padding: 18px 22px !important;
+    }
+    #borrowModal.ux-borrow-upgraded .modal-body.ux-grid > * {
+      grid-column: 1;
+      margin-bottom: 0 !important;
+      min-width: 0;
+    }
+    #borrowModal.ux-borrow-upgraded .modal-body.ux-grid > .ux-cart-col {
+      grid-column: 2 !important;
+      grid-row: 1 / span 20 !important;
+      background: var(--ux-surface-2);
+      border: 1px solid var(--ux-border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      position: sticky;
+      top: 0;
+      max-height: calc(100vh - 215px);
+      overflow-y: auto;
+    }
+  }
+
+  #borrowModal.ux-borrow-upgraded #borrowerList {
+    max-height: 132px !important;
+    overflow-y: auto;
+  }
+
+  /* แถบเบิกยกกล่องด่วน (TOBOX) กระชับแถวเดียวเลื่อนแนวนอนได้ */
+  #borrowModal.ux-borrow-upgraded #boxPickList {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    gap: 8px !important;
+    padding: 2px 2px 6px !important;
+    scrollbar-width: thin;
+  }
+  #borrowModal.ux-borrow-upgraded #boxPickList > button,
+  #borrowModal.ux-borrow-upgraded #boxPickList > [data-boxpick] {
+    flex: 0 0 auto !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    padding: 5px 10px 5px 6px !important;
+    border-radius: 999px !important;
+    font-size: 0.8rem !important;
+    font-weight: 600 !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+  }
+  #borrowModal.ux-borrow-upgraded #boxPickList img,
+  #borrowModal.ux-borrow-upgraded #boxPickList .code-thumb {
+    width: 28px !important;
+    height: 28px !important;
+    min-width: 28px !important;
+    border-radius: 8px !important;
+    object-fit: cover !important;
+    margin: 0 !important;
+  }
+  #borrowModal.ux-borrow-upgraded #boxPickList .badge {
+    font-size: 0.68rem !important;
+    padding: 3px 6px !important;
+    white-space: nowrap !important;
+  }
+
+  /* การ์ดรายการเตรียมเบิก (จัดรูป/ข้อความ/ปุ่ม - qty + ถังขยะ ให้ติดกันสวยงาม) */
+  #borrowModal.ux-borrow-upgraded #cartList .list-group-item:not([style*="display: none"]):not([style*="display:none"]) {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 6px 8px !important;
+  }
+  #borrowModal.ux-borrow-upgraded #cartList .list-group-item {
+    border-radius: 12px !important;
+    margin-bottom: 7px !important;
+    border: 1px solid var(--ux-border) !important;
+    padding: 9px 10px !important;
+  }
+  #borrowModal.ux-borrow-upgraded #cartList .list-group-item:not(.bg-warning) {
+    background: var(--ux-surface) !important;
+  }
+  #borrowModal.ux-borrow-upgraded #cartList .list-group-item > img,
+  #borrowModal.ux-borrow-upgraded #cartList .list-group-item > .code-thumb {
+    width: 46px !important;
+    height: 46px !important;
+    min-width: 46px !important;
+    border-radius: 10px !important;
+    object-fit: cover !important;
+    flex-shrink: 0 !important;
+  }
+  #borrowModal.ux-borrow-upgraded #cartList .list-group-item > .flex-grow-1 {
+    flex: 1 1 170px !important;
+    min-width: 0 !important;
+    word-break: break-word !important;
+    line-height: 1.3 !important;
+  }
+  #borrowModal.ux-borrow-upgraded #cartList .list-group-item > [data-cart="dec"] {
+    margin-left: auto !important;
+  }
+  #borrowModal.ux-borrow-upgraded #cartList .list-group-item.btt-has-children > [data-cart="del"] {
+    margin-left: auto !important;
+  }
+  #borrowModal.ux-borrow-upgraded #cartList .list-group-item > [data-cart="dec"],
+  #borrowModal.ux-borrow-upgraded #cartList .list-group-item > [data-cart="inc"],
+  #borrowModal.ux-borrow-upgraded #cartList .list-group-item > [data-cart="del"] {
+    flex-shrink: 0 !important;
+    min-width: 30px !important;
+    height: 30px !important;
+    padding: 0 7px !important;
+    border-radius: 8px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  #borrowModal.ux-borrow-upgraded .ux-qty-btn {
+    background: var(--ux-surface-2) !important;
+    border: 1.5px solid #cbd5e1 !important;
+    color: #0f172a !important;
+    font-weight: 700 !important;
+    min-width: 30px !important;
+    height: 30px !important;
+    padding: 0 !important;
+    border-radius: 8px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  body.dark-mode #borrowModal.ux-borrow-upgraded .ux-qty-btn {
+    background: #1e293b !important;
+    border-color: #475569 !important;
+    color: #f8fafc !important;
+  }
+  #borrowModal.ux-borrow-upgraded .ux-qty-btn:hover {
+    border-color: #ec4899 !important;
+  }
+
+  #borrowModal.ux-borrow-upgraded .btt-nested-child-item {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    word-break: break-word !important;
+  }
+
+  .ux-nested-children {
+    flex: 1 1 100%;
+    width: 100%;
+    margin-top: 6px;
+    padding-top: 7px;
+    border-top: 1px dashed var(--ux-border);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .ux-nested-child {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.78rem;
+    padding: 5px 9px;
+    border-radius: 9px;
+    background: var(--ux-surface-2);
+    border: 1px solid var(--ux-border);
+  }
+  .ux-nested-code {
+    font-weight: 700;
+    color: #0284c7;
+    white-space: nowrap;
+  }
+  body.dark-mode .ux-nested-code {
+    color: #38bdf8;
+  }
+  .ux-nested-del {
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    background: rgba(239, 68, 68, 0.08);
+    color: #dc2626;
+    border-radius: 7px;
+    width: 22px;
+    height: 22px;
+    line-height: 1;
+    font-weight: 700;
+    padding: 0;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  body.dark-mode .ux-nested-del {
+    color: #fca5a5;
+  }
+
+  /* มือถือ/แท็บเล็ต: ตรึงหัว-ท้าย #borrowModal เลื่อนเฉพาะตัวฟอร์ม */
+  @media (max-width: 991.98px) {
+    #borrowModal.ux-borrow-upgraded .modal-dialog {
+      margin: 8px auto !important;
+      max-width: calc(100% - 16px) !important;
+    }
+    #borrowModal.ux-borrow-upgraded .modal-content {
+      height: auto !important;
+      max-height: calc(100vh - 16px) !important;
+      max-height: calc(100dvh - 16px) !important;
+      width: 100% !important;
+      display: flex !important;
+      flex-direction: column !important;
+      overflow: hidden !important;
+      border-radius: 20px !important;
+    }
+    #borrowModal.ux-borrow-upgraded .modal-header {
+      flex-shrink: 0 !important;
+      padding: 12px 16px 8px !important;
+      border-bottom: 1px solid var(--ux-border) !important;
+      background: inherit !important;
+    }
+    #borrowModal.ux-borrow-upgraded #borrowForm {
+      display: flex !important;
+      flex-direction: column !important;
+      flex: 1 1 auto !important;
+      min-height: 0 !important;
+      overflow: hidden !important;
+    }
+    #borrowModal.ux-borrow-upgraded .modal-body {
+      flex: 1 1 auto !important;
+      min-height: 0 !important;
+      overflow-y: auto !important;
+      -webkit-overflow-scrolling: touch !important;
+      padding: 12px 14px !important;
+    }
+    #borrowModal.ux-borrow-upgraded .modal-footer {
+      flex-shrink: 0 !important;
+      padding: 10px 14px max(10px, env(safe-area-inset-bottom)) !important;
+      border-top: 1px solid var(--ux-border) !important;
+      background: #ffffff !important;
+      display: flex !important;
+      gap: 8px !important;
+    }
+    body.dark-mode #borrowModal.ux-borrow-upgraded .modal-footer {
+      background: #0f172a !important;
+    }
+    #borrowModal.ux-borrow-upgraded .modal-footer .btn {
+      flex: 1 1 0 !important;
+      margin: 0 !important;
+      border-radius: 12px !important;
+      padding: 10px 12px !important;
+    }
+  }
+
+  /* ----- 9. Mobile Bottom App Dock ----- */
+  .ux-bottom-dock {
+    display: none;
+  }
+
+  /* 4 ปุ่มลัด: ยุบจาก 2x2 เหลือ 1 แถว 4 ช่อง ซ่อนคำอธิบายย่อย */
+    .ux-quick-actions {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .ux-qa-btn {
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 7px 3px;
+      gap: 4px;
+      border-radius: 13px;
+      min-height: 58px;
+      box-shadow: 0 6px 16px -8px rgba(15, 23, 42, 0.14);
+    }
+    .ux-qa-btn > span:last-child {
+      min-width: 0;
+      width: 100%;
+      max-width: 100%;
+    }
+    .ux-qa-icon {
+      width: 28px;
+      height: 28px;
+      font-size: 0.85rem;
+      border-radius: 9px;
+    }
+    .ux-qa-title {
+      display: block;
+      font-size: 0.67rem;
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    .ux-qa-sub {
+      display: none;
+    }
+    .ux-qa-badge {
+      position: absolute;
+      top: 3px;
+      right: 4px;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      font-size: 0.6rem;
+    }
+
+    /* KPI กระชับ 3x2 เห็นครบ 6 ค่าในหน้าจอเดียว */
+    .ux-kpi-row {
+      --bs-gutter-x: 6px;
+      --bs-gutter-y: 6px;
+      margin-bottom: 10px !important;
+    }
+    .ux-kpi-row > [class*="col-"] {
+      flex: 0 0 33.333333% !important;
+      max-width: 33.333333% !important;
+    }
+    .ux-kpi-row .card {
+      position: relative;
+      height: 100%;
+      padding: 7px 8px !important;
+      border-radius: 12px !important;
+    }
+    .ux-kpi-row .card.stat-click.active {
+      outline-offset: 1px;
+    }
+    .ux-kpi-row .card > .d-flex {
+      display: block !important;
+    }
+    .ux-kpi-row .card > .d-flex > div:first-child {
+      min-width: 0;
+    }
+    .ux-kpi-row .card .small {
+      font-size: 0.63rem !important;
+      line-height: 1.15 !important;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ux-kpi-row h3 {
+      font-size: 1.14rem !important;
+      line-height: 1.15 !important;
+      margin-top: 3px !important;
+      padding-right: 26px;
+    }
+    .ux-kpi-row .card > .d-flex > div:last-child {
+      position: absolute;
+      right: 7px;
+      bottom: 6px;
+      width: 22px;
+      height: 22px;
+      padding: 0 !important;
+      border-radius: 7px !important;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .ux-kpi-row .card > .d-flex > div:last-child i {
+      font-size: 0.72rem !important;
+      line-height: 1 !important;
+      vertical-align: 0 !important;
+    }
+    
+    .ux-kbd-hint {
+      display: none !important;
+    }
+
+    /* Bottom Dock */
+    .ux-bottom-dock {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      align-items: center;
+      position: fixed;
+      left: 10px;
+      right: 10px;
+      bottom: max(10px, env(safe-area-inset-bottom));
+      height: 62px;
+      padding: 4px 6px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(226, 232, 240, 0.95);
+      box-shadow: 0 12px 32px -6px rgba(15, 23, 42, 0.25);
+      z-index: 1035;
+    }
+    body.dark-mode .ux-bottom-dock {
+      background: rgba(15, 23, 42, 0.95);
+      border-color: rgba(71, 85, 105, 0.55);
+      box-shadow: 0 14px 36px -6px rgba(0, 0, 0, 0.65);
+    }
+    .ux-dock-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      border: none;
+      background: transparent;
+      color: #64748b;
+      font-size: 0.66rem;
+      font-weight: 600;
+      padding: 5px 2px;
+      border-radius: 14px;
+      cursor: pointer;
+    }
+    body.dark-mode .ux-dock-btn {
+      color: var(--tx-mute, #94a3b8);
+    }
+    .ux-dock-btn i {
+      font-size: 1.08rem;
+    }
+    .ux-dock-btn.active {
+      color: #db2777;
+    }
+    body.dark-mode .ux-dock-btn.active {
+      color: #f472b6;
+    }
+    .ux-dock-btn.ux-dock-scan {
+      width: 54px;
+      height: 54px;
+      margin: -24px auto 0;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%);
+      color: #fff !important;
+      box-shadow: 0 10px 24px -4px rgba(236, 72, 153, 0.65);
+      border: 3px solid #fff;
+    }
+    body.dark-mode .ux-dock-btn.ux-dock-scan {
+      border-color: #0f172a;
+    }
+    .ux-dock-btn.ux-dock-scan i {
+      font-size: 1.25rem;
+    }
+    .ux-dock-badge {
+      position: absolute;
+      top: 1px;
+      right: 12%;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: #ef4444;
+      color: #fff;
+      font-size: 0.62rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .ux-dock-badge.is-zero { display: none; }
+
+    /* ดันปุ่ม LINE และแถบเบิกลอยขึ้นเหนือ Dock ไม่ให้ทับกัน */
+    .ct-fab {
+      bottom: 84px !important;
+      right: 12px !important;
+      padding: 12px !important;
+    }
+    .floating-borrow-bar {
+      bottom: 86px !important;
+      left: 12px !important;
+      right: 68px !important;
+      transform: none !important;
+      max-width: none !important;
+      justify-content: space-between;
+      padding: 9px 13px !important;
+    }
+    .btt-footer {
+      padding-bottom: 96px !important;
+    }
+    .ux-topbar {
+      padding: 12px 13px !important;
+    }
+    .ux-topbar h2 {
+      font-size: 1.12rem;
+    }
+    .ux-brand-mark {
+      width: 34px;
+      height: 34px;
+    }
+  }
+
+  /* ----- 10. ซ่อนส่วนสแกน QR / คอลัมน์ QR / พิมพ์ QR ตาม Feature Flag ----- */
+  body.btt-qr-off [data-ux-qr-hidden="1"],
+  body.btt-qr-off #qr-reader,
+  body.btt-qr-off #qrReader,
+  body.btt-qr-off #qrScanner,
+  body.btt-qr-off #qrScannerBox,
+  body.btt-qr-off #qrScanWrap,
+  body.btt-qr-off #qrScanSection,
+  body.btt-qr-off #scannerContainer,
+  body.btt-qr-off #qrFileInput,
+  body.btt-qr-off #qrPhotoInput,
+  body.btt-qr-off [id^="html5-qrcode"],
+  body.btt-qr-off label[for*="qr" i],
+  body.btt-qr-off .qr-scanner-box,
+  body.btt-qr-off .qr-reader-wrap,
+  body.btt-qr-off [data-qr-scan="true"] {
+    display: none !important;
+  }
+  body.btt-qr-col-off #assetTable > thead > tr > th:nth-child(3),
+  body.btt-qr-col-off #assetTable > tbody > tr > td:nth-child(3):not([colspan]) {
+    display: none !important;
+  }
+  body.btt-qr-print-off [data-ux-qr-print-hidden="1"] {
+    display: none !important;
+  }
+
+  /* ----- 11. ซ่อน Dock/FAB ตอนเปิด Modal หรือ SweetAlert2 + ปรับป๊อปอัปคืนอุปกรณ์บนมือถือ ----- */
+  body.modal-open #uxBottomDock,
+  body.modal-open .ct-fab,
+  body.modal-open .floating-borrow-bar,
+  body.swal2-shown #uxBottomDock,
+  body.swal2-shown .ct-fab,
+  body.swal2-shown .floating-borrow-bar {
+    display: none !important;
+  }
+
+  .swal2-container {
+    z-index: 1065 !important;
+  }
+  .swal2-popup:not(.swal2-toast) {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-radius: 20px !important;
+    max-width: calc(100vw - 24px) !important;
+    max-height: calc(100vh - 24px) !important;
+    max-height: calc(100dvh - 24px) !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+  body.dark-mode .swal2-popup:not(.swal2-toast) {
+    background: #0f172a !important;
+    color: #f8fafc !important;
+    border: 1px solid rgba(71, 85, 105, 0.65) !important;
+  }
+
+  .swal2-popup.ux-swal-return {
+    display: flex !important;
+    flex-direction: column !important;
+    width: min(440px, calc(100vw - 24px)) !important;
+    max-height: calc(100vh - 24px) !important;
+    max-height: calc(100dvh - 24px) !important;
+    padding: 16px 14px 14px !important;
+    overflow: hidden !important;
+  }
+  .swal2-popup.ux-swal-return .swal2-title {
+    font-size: 1.08rem !important;
+    line-height: 1.3 !important;
+    padding: 0 6px 8px !important;
+    flex-shrink: 0 !important;
+  }
+  .swal2-popup.ux-swal-return .swal2-html-container {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    margin: 0 !important;
+    padding: 4px 2px 8px !important;
+    text-align: left !important;
+  }
+  .swal2-popup.ux-swal-return #rtWho,
+  .swal2-popup.ux-swal-return #rtLoc {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    height: 42px !important;
+    font-size: 0.92rem !important;
+    padding: 6px 10px !important;
+    border-radius: 12px !important;
+    border: 1.5px solid #cbd5e1 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  body.dark-mode .swal2-popup.ux-swal-return #rtWho,
+  body.dark-mode .swal2-popup.ux-swal-return #rtLoc {
+    background: #1e293b !important;
+    border-color: #475569 !important;
+    color: #f8fafc !important;
+  }
+  .swal2-popup.ux-swal-return .ux-rt-chips {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    max-height: 148px !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    padding: 8px 2px 2px !important;
+    margin-top: 8px !important;
+    border-top: 1px dashed var(--ux-border) !important;
+  }
+  .swal2-popup.ux-swal-return .ux-rt-chips .btn {
+    margin: 0 !important;
+    padding: 5px 10px !important;
+    font-size: 0.78rem !important;
+    line-height: 1.25 !important;
+    border-radius: 999px !important;
+    text-align: left !important;
+    white-space: normal !important;
+    max-width: 100% !important;
+  }
+  .swal2-popup.ux-swal-return .ux-rt-chips .btn.is-active {
+    outline: 2px solid #10b981 !important;
+    outline-offset: 1px;
+    font-weight: 600 !important;
+  }
+  .swal2-popup.ux-swal-return .swal2-validation-message {
+    flex-shrink: 0 !important;
+    margin: 6px 0 0 !important;
+    border-radius: 10px !important;
+    font-size: 0.84rem !important;
+  }
+  .swal2-popup.ux-swal-return .swal2-actions {
+    flex-shrink: 0 !important;
+    width: 100% !important;
+    margin: 10px 0 0 !important;
+    padding-top: 10px !important;
+    border-top: 1px solid var(--ux-border) !important;
+    gap: 8px !important;
+    flex-wrap: nowrap !important;
+    background: inherit !important;
+  }
+  .swal2-popup.ux-swal-return .swal2-actions button {
+    flex: 1 1 0 !important;
+    margin: 0 !important;
+    padding: 10px 12px !important;
+    border-radius: 12px !important;
+    font-size: 0.92rem !important;
+    font-weight: 600 !important;
+  }
+
+  /* ----- 12. ช่องพิมพ์เลือกอุปกรณ์ในฟอร์มเบิก + จัดปุ่มถังขยะบนมือถือ ----- */
+  body.btt-qr-off #borrowModal .input-group .btn[onclick*="addFromSearch"] {
+    border-top-right-radius: 0.5rem !important;
+    border-bottom-right-radius: 0.5rem !important;
+  }
+  #borrowModal.ux-borrow-upgraded #assetSuggest:empty {
+    display: none !important;
+  }
+  #borrowModal.ux-borrow-upgraded #assetSuggest .list-group-item {
+    border-radius: 12px !important;
+    margin-bottom: 5px !important;
+    border: 1px solid var(--ux-border) !important;
+    background: var(--ux-surface) !important;
+  }
+  #borrowModal.ux-borrow-upgraded #assetSuggest img,
+  #borrowModal.ux-borrow-upgraded #assetSuggest .code-thumb {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    border-radius: 10px !important;
+    object-fit: cover !important;
+    flex-shrink: 0 !important;
+  }
+  @media (max-width: 575.98px) {
+    #borrowModal.ux-borrow-upgraded #cartList .list-group-item:not([style*="display: none"]):not([style*="display:none"]) {
+      gap: 6px !important;
+    }
+    #borrowModal.ux-borrow-upgraded #cartList .list-group-item > .flex-grow-1 {
+      flex: 1 1 calc(100% - 56px) !important;
+    }
+    #borrowModal.ux-borrow-upgraded #cartList .list-group-item > [data-cart="dec"] {
+      margin-left: 52px !important;
+    }
+    #borrowModal.ux-borrow-upgraded #cartList .list-group-item > [data-cart="del"] {
+      margin-left: auto !important;
+    }
+  }
+
+  /* เคารพการตั้งค่าลดแอนิเมชันของผู้ใช้ */
+  /* ----- 12. ช่องพิมพ์เลือกอุปกรณ์ในฟอร์มเบิก + จัดปุ่มถังขยะบนมือถือ ----- */
+  body.btt-qr-off #borrowModal .input-group .btn[onclick*="addFromSearch"] {
+    border-top-right-radius: 0.5rem !important;
+    border-bottom-right-radius: 0.5rem !important;
+  }
+  #borrowModal.ux-borrow-upgraded #assetSuggest:empty {
+    display: none !important;
+  }
+  #borrowModal.ux-borrow-upgraded #assetSuggest .list-group-item {
+    border-radius: 12px !important;
+    margin-bottom: 5px !important;
+    border: 1px solid var(--ux-border) !important;
+    background: var(--ux-surface) !important;
+  }
+  #borrowModal.ux-borrow-upgraded #assetSuggest img,
+  #borrowModal.ux-borrow-upgraded #assetSuggest .code-thumb {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    border-radius: 10px !important;
+    object-fit: cover !important;
+    flex-shrink: 0 !important;
+  }
+  @media (max-width: 575.98px) {
+    #borrowModal.ux-borrow-upgraded #cartList .list-group-item:not([style*="display: none"]):not([style*="display:none"]) {
+      gap: 6px !important;
+    }
+    #borrowModal.ux-borrow-upgraded #cartList .list-group-item > .flex-grow-1 {
+      flex: 1 1 calc(100% - 56px) !important;
+    }
+    #borrowModal.ux-borrow-upgraded #cartList .list-group-item > [data-cart="dec"] {
+      margin-left: 52px !important;
+    }
+    #borrowModal.ux-borrow-upgraded #cartList .list-group-item > [data-cart="del"] {
+      margin-left: auto !important;
+    }
+  }
+
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+</style>
+
+<script id="btt-quickux-js">
+  const QR_SKIP_WRAPPER = '#uxQuickActions, #uxBottomDock, #bttGuideBar, #bttGuideModal, #cartList, #boxPickList, #assetSuggest';
+  const CORE_BORROW_SEL = '#borrowAssetSearch, #assetSuggest, #cartList, #borrowerList, #borrowerName, #borrowerSelect, #projectName, #locationAddress, button[onclick*="addFromSearch"], button[type="submit"]';
+
+(function () {
+  if (window.__bttQuickUxLoaded) return;
+  window.__bttQuickUxLoaded = true;
+
+  const ENABLE_QR = window.BTT_ENABLE_QR !== false;
+  const HIDE_PRINT_QR = !ENABLE_QR && window.BTT_HIDE_PRINT_QR !== false;
+
+  const VIEW_KEY = 'btt_ux_view_mode';
+  const PAGE_STEP = 40;
+  let cardLimit = PAGE_STEP;
+  let currentMode = getInitialViewMode();
+  let syncAssetRaf = null;
+  let syncBadgeRaf = null;
+  let qrHideRaf = null;
+  let swalEnhanceRaf = null;
+  let isGroupingCart = false;
+  let cartObserver = null;
+
+  const QR_SKIP_WRAPPER = '#uxQuickActions, #uxBottomDock, #bttGuideBar, #bttGuideModal, #cartList, #boxPickList, #assetSuggest';
+  const SCAN_TEXT_RE = /^สแกน$|สแกน\s*(?:qr|เบิกด่วน|รหัส|โค้ด|อุปกรณ์|คืน)|เปิดกล้อง\s*สแกน|ถ่ายรูป\s*qr|เริ่มสแกน|ปิดกล้อง/i;
+  const SCAN_ONCLICK_RE = /startQr|openQr|scanQr|toggleQr|html5qr|qrFromFile|scanImage|openBorrowModal\s*\(\s*true\s*\)/i;
+  const PRINT_QR_RE = /พิมพ์\s*qr|พิมพ์สติ๊กเกอร์\s*qr|ปริ้น\s*qr|print\s*qr/i;
+  const PRINT_QR_ONCLICK_RE = /printBoxQR|printSelectedQR|printQr|printQR/i;
+  const SCAN_BOX_SEL = '#qr-reader, #qrReader, #qrScanner, #qrScannerBox, #qrScanWrap, #qrScanSection, #scannerContainer, [id^="html5-qrcode"], [data-qr-scan="true"]';
+  const CORE_BORROW_SEL = '#borrowAssetSearch, #assetSuggest, #cartList, #borrowerList, #borrowerName, #borrowerSelect, #projectName, #locationAddress, button[onclick*="addFromSearch"], button[type="submit"]';
+
+  function uxEsc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function safeStorageGet(k) {
+    try { return localStorage.getItem(k); } catch (e) { return null; }
+  }
+  function safeStorageSet(k, v) {
+    try { localStorage.setItem(k, v); } catch (e) {}
+  }
+
+  function getInitialViewMode() {
+    const saved = safeStorageGet(VIEW_KEY);
+    if (saved === 'cards' || saved === 'table') return saved;
+    return window.innerWidth <= 768 ? 'cards' : 'table';
+  }
+
+  function applyViewMode(mode, persist) {
+    currentMode = mode === 'cards' ? 'cards' : 'table';
+    document.body.classList.toggle('ux-mode-cards', currentMode === 'cards');
+    if (persist) safeStorageSet(VIEW_KEY, currentMode);
+    document.querySelectorAll('.ux-vt-btn').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.view === currentMode);
+    });
+    if (currentMode === 'cards') renderCardGrid();
+  }
+
+  /* ----- 0. ซ่อนปุ่มสแกน QR / พิมพ์ QR เดิม & กันเปิดกล้องอัตโนมัติ (เมื่อปิด QR) ----- */
+  function wrapBorrowModalGuard() {
+    if (ENABLE_QR) return;
+    if (typeof window.openBorrowModal === 'function' && !window.openBorrowModal.__uxQrGuarded) {
+      const origOpen = window.openBorrowModal;
+      const guarded = function () {
+        const args = Array.prototype.slice.call(arguments);
+        if (args[0] === true) args[0] = false;
+        return origOpen.apply(this, args);
+      };
+      guarded.__uxQrGuarded = true;
+      window.openBorrowModal = guarded;
+    }
+  }
+
+  function hideLegacyQrElements() {
+    if (ENABLE_QR) return;
+
+    // 1. ซ่อนปุ่ม/ลิงก์/ป้ายกำกับสแกน QR และพิมพ์ QR (ตามค่า Flag)
+    const controls = document.querySelectorAll('button, a, label, [role="button"]');
+    for (let i = 0; i < controls.length; i++) {
+      const el = controls[i];
+      if (el.closest && el.closest(QR_SKIP_WRAPPER)) continue;
+      if (el.dataset.uxQrHidden === '1' && (!HIDE_PRINT_QR || el.dataset.uxQrPrintHidden === '1')) continue;
+
+      const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      const hint = ((el.getAttribute('title') || '') + ' ' + (el.getAttribute('aria-label') || '')).trim();
+      const onclickAttr = el.getAttribute('onclick') || '';
+
+      if (el.tagName === 'LABEL' && txt.length > 50) continue;
+      if (/^เบิก\s*\/\s*ยืม$/.test(txt)) continue;
+
+      const isScan = (txt.length <= 45 && SCAN_TEXT_RE.test(txt)) || SCAN_TEXT_RE.test(hint) || SCAN_ONCLICK_RE.test(onclickAttr);
+      const isPrint = (txt.length <= 45 && PRINT_QR_RE.test(txt)) || PRINT_QR_RE.test(hint) || PRINT_QR_ONCLICK_RE.test(onclickAttr);
+
+      if (isScan && el.dataset.uxQrHidden !== '1') {
+        el.setAttribute('data-ux-qr-hidden', '1');
+      } else if (HIDE_PRINT_QR && isPrint && el.dataset.uxQrPrintHidden !== '1') {
+        el.setAttribute('data-ux-qr-print-hidden', '1');
+      }
+    }
+
+    // 2. ซ่อนกล่องพื้นที่กล้องสแกนภายใน Modal (ไม่แตะฟอร์มเบิกหรือตะกร้า)
+    document.querySelectorAll(SCAN_BOX_SEL).forEach(function (box) {
+      if (box.dataset.uxQrHidden !== '1') box.setAttribute('data-ux-qr-hidden', '1');
+      let cur = box.parentElement;
+      for (let depth = 0; depth < 2 && cur && cur !== document.body; depth++) {
+        if (/^(FORM|TABLE|THEAD|TBODY|TR|TD|TH)$/.test(cur.tagName)) break;
+        if (cur.matches && cur.matches('.modal, .modal-dialog, .modal-content, .modal-body, #borrowModal, #borrowForm')) break;
+        if (cur.querySelector && cur.querySelector(CORE_BORROW_SEL)) break;
+        if (cur.dataset.uxQrHidden !== '1') cur.setAttribute('data-ux-qr-hidden', '1');
+        cur = cur.parentElement;
+      }
+    });
+  }
+
+  function scheduleQrHide() {
+    if (ENABLE_QR || qrHideRaf) return;
+    qrHideRaf = setTimeout(function () {
+      qrHideRaf = null;
+      hideLegacyQrElements();
+    }, 250);
+  }
+
+  /* ----- 0.5 จัดระเบียบป๊อปอัปคืนอุปกรณ์ (SweetAlert2) ----- */
+  function enhanceReturnSwal() {
+    const rtLoc = document.getElementById('rtLoc');
+    if (!rtLoc) return;
+    const popup = rtLoc.closest('.swal2-popup');
+    if (!popup || popup.classList.contains('swal2-toast')) return;
+    if (popup.classList.contains('ux-swal-return') && rtLoc.dataset.uxRtBound === '1') return;
+    popup.classList.add('ux-swal-return');
+
+    const chipsWrap = rtLoc.nextElementSibling;
+    if (chipsWrap && chipsWrap.querySelector('button[data-v]')) {
+      chipsWrap.classList.add('ux-rt-chips');
+      const syncActive = function () {
+        const val = (rtLoc.value || '').trim();
+        chipsWrap.querySelectorAll('button[data-v]').forEach(function (b) {
+          b.classList.toggle('is-active', val !== '' && b.dataset.v === val);
+        });
+      };
+      if (!rtLoc.dataset.uxRtBound) {
+        rtLoc.dataset.uxRtBound = '1';
+        rtLoc.addEventListener('input', syncActive);
+        chipsWrap.addEventListener('click', function () {
+          setTimeout(syncActive, 0);
+        });
+      }
+      syncActive();
+    }
+  }
+
+  function scheduleSwalEnhance() {
+    if (swalEnhanceRaf) return;
+    swalEnhanceRaf = requestAnimationFrame(function () {
+      swalEnhanceRaf = null;
+      enhanceReturnSwal();
+    });
+  }
+
+  /* ----- 1. ปรับโฉม Topbar + เพิ่ม Hero Quick Action Strip ----- */
+  function setupHeaderAndQuickActions() {
+    const h2 = document.querySelector('h2');
+    const header = h2 ? h2.closest('.d-flex.justify-content-between') : null;
+    if (!header || header.dataset.uxReady) return;
+    header.dataset.uxReady = '1';
+    header.classList.add('ux-topbar');
+
+    // แปลงไอคอนหน้าหัวข้อให้เป็น Badge สวยเด่น
+    const oldIco = h2.querySelector('i');
+    if (oldIco && !h2.querySelector('.ux-brand-mark')) {
+      const mark = document.createElement('span');
+      mark.className = 'ux-brand-mark';
+      mark.appendChild(oldIco.cloneNode(true));
+      oldIco.replaceWith(mark);
+    }
+
+    // ติดคลาสให้แถว KPI Cards เพื่อจัด 2x3 บนมือถือ
+    const statTotalCard = document.getElementById('cardTotal');
+    if (statTotalCard) {
+      const kpiRow = statTotalCard.closest('.row');
+      if (kpiRow) kpiRow.classList.add('ux-kpi-row');
+    }
+
+    // สร้างแถบ 4 ปุ่มลัดหน้างาน (สลับปุ่มแรกอัตโนมัติตาม BTT_ENABLE_QR)
+    if (!document.getElementById('uxQuickActions')) {
+      const firstActionHtml = ENABLE_QR
+        ? '<button type="button" class="ux-qa-btn ux-qa-primary" data-ux-act="scan">' +
+            '<span class="ux-qa-icon"><i class="fa-solid fa-qrcode"></i></span>' +
+            '<span><div class="ux-qa-title">สแกน QR เบิกด่วน</div><div class="ux-qa-sub">เปิดกล้องสแกนหยิบใส่ตะกร้าทันที</div></span>' +
+          '</button>'
+        : '<button type="button" class="ux-qa-btn ux-qa-primary" data-ux-act="search">' +
+            '<span class="ux-qa-icon"><i class="fa-solid fa-magnifying-glass"></i></span>' +
+            '<span><div class="ux-qa-title">ค้นหาเพื่อเบิก</div><div class="ux-qa-sub">พิมพ์รหัส ชื่อ หรือกล่องแล้วกดเบิก</div></span>' +
+          '</button>';
+
+      const qa = document.createElement('div');
+      qa.id = 'uxQuickActions';
+      qa.className = 'ux-quick-actions';
+      qa.innerHTML =
+        firstActionHtml +
+        '<button type="button" class="ux-qa-btn" data-ux-act="cart">' +
+          '<span class="ux-qa-icon ico-green"><i class="fa-solid fa-cart-flatbed"></i></span>' +
+          '<span><div class="ux-qa-title">ตะกร้าเบิก <span class="ux-qa-badge is-zero" id="uxQaCartBadge">0</span></div><div class="ux-qa-sub">ตรวจรายการและยืนยันการเบิก</div></span>' +
+        '</button>' +
+        '<button type="button" class="ux-qa-btn" data-ux-act="return">' +
+          '<span class="ux-qa-icon ico-amber"><i class="fa-solid fa-rotate-left"></i></span>' +
+          '<span><div class="ux-qa-title">คืนอุปกรณ์ <span class="ux-qa-badge bg-amber is-zero" id="uxQaBorrowBadge">0</span></div><div class="ux-qa-sub">ดูของกำลังยืมและกดคืน</div></span>' +
+        '</button>' +
+        '<button type="button" class="ux-qa-btn" data-ux-act="ai">' +
+          '<span class="ux-qa-icon ico-sky"><i class="fa-solid fa-robot"></i></span>' +
+          '<span><div class="ux-qa-title">ถาม AI ช่าง</div><div class="ux-qa-sub">เช็กของ • วิธีใช้ • แนะนำงาน</div></span>' +
+        '</button>';
+      header.insertAdjacentElement('afterend', qa);
+    }
+  }
+
+  /* ----- 2. Search Hint + Filter Chips + View Toggle + Card Grid ----- */
+  function setupAssetsWorkspace() {
+    const searchInput = document.getElementById('searchInput');
+    if (searchInput && !searchInput.parentElement.classList.contains('ux-search-wrap')) {
+      const wrap = document.createElement('div');
+      wrap.className = 'ux-search-wrap';
+      searchInput.parentNode.insertBefore(wrap, searchInput);
+      wrap.appendChild(searchInput);
+      const hint = document.createElement('span');
+      hint.className = 'ux-kbd-hint';
+      hint.textContent = '/';
+      hint.title = 'กด / หรือ Ctrl+K เพื่อค้นหา';
+      wrap.appendChild(hint);
+    }
+
+    const pane = document.getElementById('assets-pane');
+    const table = document.getElementById('assetTable');
+    if (!pane || !table) return;
+
+    const tableWrap = table.closest('.table-responsive');
+    if (tableWrap) tableWrap.id = 'uxAssetTableWrap';
+
+    if (!document.getElementById('uxToolbar')) {
+      const toolbar = document.createElement('div');
+      toolbar.id = 'uxToolbar';
+      toolbar.className = 'ux-toolbar';
+      toolbar.innerHTML =
+        '<div class="ux-chips" id="uxFilterChips">' +
+          '<button type="button" class="ux-chip" data-ux-chip="total">ทั้งหมด</button>' +
+          '<button type="button" class="ux-chip" data-ux-chip="ready"><i class="fa-solid fa-circle text-success" style="font-size:0.5rem"></i> พร้อมใช้</button>' +
+          '<button type="button" class="ux-chip" data-ux-chip="borrowed"><i class="fa-solid fa-circle text-warning" style="font-size:0.5rem"></i> กำลังยืม</button>' +
+          '<button type="button" class="ux-chip" data-ux-chip="repair"><i class="fa-solid fa-circle text-danger" style="font-size:0.5rem"></i> ชำรุด</button>' +
+          '<button type="button" class="ux-chip" data-ux-chip="fixing"><i class="fa-solid fa-wrench text-danger" style="font-size:0.7rem"></i> ส่งซ่อม</button>' +
+          '<button type="button" class="ux-chip" data-ux-chip="low"><i class="fa-solid fa-triangle-exclamation text-warning" style="font-size:0.72rem"></i> สต็อกต่ำ</button>' +
+          '<button type="button" class="ux-chip" data-ux-chip="box"><i class="fa-solid fa-box text-info" style="font-size:0.72rem"></i> เฉพาะกล่อง</button>' +
+        '</div>' +
+        '<div class="ux-view-toggle" role="group" aria-label="สลับมุมมอง">' +
+          '<button type="button" class="ux-vt-btn" data-view="table" title="มุมมองตาราง"><i class="fa-solid fa-table-list"></i><span class="d-none d-sm-inline">ตาราง</span></button>' +
+          '<button type="button" class="ux-vt-btn" data-view="cards" title="มุมมองการ์ด"><i class="fa-solid fa-grip"></i><span class="d-none d-sm-inline">การ์ด</span></button>' +
+        '</div>';
+
+      const anchor = document.getElementById('quickBoxStrip') || tableWrap;
+      if (anchor) anchor.parentNode.insertBefore(toolbar, anchor);
+
+      toolbar.addEventListener('click', function (e) {
+        const vb = e.target.closest('.ux-vt-btn');
+        if (vb) {
+          applyViewMode(vb.dataset.view, true);
+          return;
+        }
+        const chip = e.target.closest('.ux-chip');
+        if (chip) handleChipClick(chip.dataset.uxChip);
+      });
+    }
+
+    if (!document.getElementById('uxCardGrid') && tableWrap) {
+      const grid = document.createElement('div');
+      grid.id = 'uxCardGrid';
+      grid.className = 'ux-card-grid';
+      tableWrap.insertAdjacentElement('afterend', grid);
+    }
+
+    // รีเซ็ตจำนวนการ์ดเมื่อมีการค้นหา/เปลี่ยนตัวกรอง
+    ['searchInput', 'categoryFilter', 'boxFilter'].forEach(function (id) {
+      const el = document.getElementById(id);
+      if (!el || el.dataset.uxBound) return;
+      el.dataset.uxBound = '1';
+      el.addEventListener(id === 'searchInput' ? 'input' : 'change', function () {
+        cardLimit = PAGE_STEP;
+      });
+    });
+
+    applyViewMode(currentMode, false);
+  }
+
+  function handleChipClick(kind) {
+    const searchEl = document.getElementById('searchInput');
+    const boxEl = document.getElementById('boxFilter');
+    if (kind === 'total') {
+      if (searchEl && /^TOBOX-?$/i.test(searchEl.value.trim())) searchEl.value = '';
+      if (boxEl) boxEl.value = '';
+      if (typeof filterByCard === 'function') filterByCard('total');
+    } else if (kind === 'ready') {
+      if (typeof filterByCard === 'function') filterByCard('พร้อมใช้งาน');
+    } else if (kind === 'borrowed') {
+      if (typeof filterByCard === 'function') filterByCard('ถูกยืม');
+    } else if (kind === 'repair') {
+      if (typeof setStatusFilter === 'function') setStatusFilter('ชำรุด');
+      else if (typeof filterByCard === 'function') filterByCard('ชำรุด');
+    } else if (kind === 'fixing') {
+      if (typeof setStatusFilter === 'function') setStatusFilter('ส่งซ่อม');
+      else if (typeof filterByCard === 'function') filterByCard('ส่งซ่อม');
+    } else if (kind === 'low') {
+      if (typeof filterByCard === 'function') filterByCard('lowStock');
+    } else if (kind === 'box') {
+      if (searchEl) {
+        searchEl.value = /^TOBOX-?$/i.test(searchEl.value.trim()) ? '' : 'TOBOX-';
+        if (typeof filterAssets === 'function') filterAssets();
+        else searchEl.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    }
+    cardLimit = PAGE_STEP;
+    setTimeout(syncActiveChips, 40);
+  }
+
+  function syncActiveChips() {
+    const s = (document.getElementById('searchInput') || {}).value || '';
+    const isBox = /^TOBOX-?$/i.test(s.trim());
+    const activeMap = {
+      box: isBox,
+      total: !isBox && hasClass('cardTotal', 'active'),
+      ready: !isBox && hasClass('cardAvailable', 'active'),
+      borrowed: !isBox && hasClass('cardBorrowed', 'active'),
+      repair: !isBox && hasClass('cardRepair', 'active'),
+      fixing: !isBox && hasClass('cardFixing', 'active'),
+      low: !isBox && hasClass('cardLowStock', 'active'),
+    };
+    document.querySelectorAll('#uxFilterChips .ux-chip').forEach(function (c) {
+      c.classList.toggle('active', !!activeMap[c.dataset.uxChip]);
+    });
+  }
+  function hasClass(id, cls) {
+    const el = document.getElementById(id);
+    return !!(el && el.classList.contains(cls));
+  }
+
+  /* ----- 3. Lazy-load รูปในตาราง + Render Card View ที่ซิงก์กับตารางจริง ----- */
+  function optimizeTableImages(tbody) {
+    tbody.querySelectorAll('img').forEach(function (img) {
+      if (!img.hasAttribute('loading')) img.setAttribute('loading', 'lazy');
+      if (!img.hasAttribute('decoding')) img.setAttribute('decoding', 'async');
+    });
+  }
+
+  function renderCardGrid() {
+    const tbody = document.getElementById('assetTableBody');
+    const grid = document.getElementById('uxCardGrid');
+    if (!tbody || !grid || currentMode !== 'cards') return;
+
+    const rows = Array.from(tbody.rows);
+    grid.innerHTML = '';
+
+    if (!rows.length) {
+      grid.innerHTML = '<div class="ux-card-empty"><i class="fa-solid fa-box-open fa-2x mb-2 opacity-50"></i><div>ไม่พบรายการอุปกรณ์</div></div>';
+      return;
+    }
+
+    // กรณีแถวกำลังโหลด หรือ "ไม่พบข้อมูล" (colspan)
+    if (rows.length === 1 && rows[0].cells.length < 10) {
+      const box = document.createElement('div');
+      box.className = 'ux-card-empty';
+      box.textContent = rows[0].innerText.trim() || 'ไม่พบรายการอุปกรณ์';
+      grid.appendChild(box);
+      return;
+    }
+
+    const total = rows.length;
+    const shown = Math.min(total, cardLimit);
+    const frag = document.createDocumentFragment();
+
+    for (let i = 0; i < shown; i++) {
+      const tr = rows[i];
+      const cells = tr.cells;
+      if (!cells || cells.length < 13) continue;
+
+      const origCb = cells[0].querySelector('input.asset-checkbox');
+      const origImg = cells[1].querySelector('img');
+      const codeCell = cells[3];
+      const codeBadges = Array.from(codeCell.querySelectorAll('.badge'));
+      const codeClone = codeCell.cloneNode(true);
+      codeClone.querySelectorAll('.badge, small').forEach(function (n) { n.remove(); });
+      const codeText = codeClone.textContent.trim();
+
+      const nameCell = cells[4];
+      const viewBoxBtn = nameCell.querySelector('button');
+      const nameClone = nameCell.cloneNode(true);
+      nameClone.querySelectorAll('button, .badge').forEach(function (n) { n.remove(); });
+      const nameText = nameClone.textContent.trim();
+
+      const catText = cells[5].textContent.trim();
+      const locText = cells[6].textContent.trim();
+      const bttText = cells[8].textContent.trim();
+      const tkeText = cells[9].textContent.trim();
+      const totalText = cells[10].textContent.trim();
+      const statusBadge = cells[11].querySelector('.badge');
+
+      const card = document.createElement('div');
+      card.className = 'ux-item-card' + (origCb && origCb.checked ? ' is-selected' : '');
+
+      const top = document.createElement('div');
+      top.className = 'ux-card-top';
+
+      // รูปภาพ (กดเปิดแกลเลอรีจริง)
+      const img = document.createElement('img');
+      img.className = 'ux-card-thumb';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.alt = codeText;
+      img.src = (origImg && origImg.src) || 'https://placehold.co/160x160?text=No+Img';
+      img.onerror = function () {
+        this.onerror = null;
+        this.src = 'https://placehold.co/160x160?text=No+Img';
+      };
+      if (origImg) {
+        img.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          origImg.click();
+        });
+      }
+      top.appendChild(img);
+
+      const head = document.createElement('div');
+      head.className = 'ux-card-head';
+
+      const codeRow = document.createElement('div');
+      codeRow.className = 'ux-card-code-row';
+
+      const codeSpan = document.createElement('span');
+      codeSpan.className = 'ux-card-code';
+      codeSpan.textContent = codeText || '-';
+      codeRow.appendChild(codeSpan);
+
+      if (origCb) {
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.className = 'ux-card-pick';
+        cb.checked = origCb.checked;
+        cb.setAttribute('aria-label', 'เลือก ' + codeText);
+        cb.addEventListener('change', function (ev) {
+          ev.stopPropagation();
+          origCb.checked = cb.checked;
+          origCb.dispatchEvent(new Event('change', { bubbles: true }));
+          card.classList.toggle('is-selected', cb.checked);
+        });
+        codeRow.appendChild(cb);
+      }
+      head.appendChild(codeRow);
+
+      const nameDiv = document.createElement('div');
+      nameDiv.className = 'ux-card-name';
+      nameDiv.textContent = nameText || '-';
+      head.appendChild(nameDiv);
+
+      const meta = document.createElement('div');
+      meta.className = 'ux-card-meta';
+      if (locText && locText !== '-') {
+        meta.innerHTML += '<span class="ux-meta-pill"><i class="fa-solid fa-location-dot text-danger"></i>' + uxEsc(locText) + '</span>';
+      }
+      if (catText && catText !== '-') {
+        meta.innerHTML += '<span class="ux-meta-pill"><i class="fa-solid fa-tag text-primary"></i>' + uxEsc(catText) + '</span>';
+      }
+      head.appendChild(meta);
+
+      // ป้ายกล่อง (TOBOX-n) และปุ่มดูรายการในกล่อง
+      if (codeBadges.length || viewBoxBtn) {
+        const extra = document.createElement('div');
+        extra.className = 'ux-card-extra d-flex flex-wrap gap-1 mt-1';
+        codeBadges.forEach(function (b) {
+          const bc = b.cloneNode(true);
+          bc.removeAttribute('id');
+          extra.appendChild(bc);
+        });
+        if (viewBoxBtn) {
+          const vbc = viewBoxBtn.cloneNode(true);
+          vbc.removeAttribute('onclick');
+          vbc.removeAttribute('id');
+          vbc.addEventListener('click', function (ev) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            viewBoxBtn.click();
+          });
+          extra.appendChild(vbc);
+        }
+        head.appendChild(extra);
+      }
+
+      top.appendChild(head);
+      card.appendChild(top);
+
+      // แถวสถานะ + จำนวน BTT/TKE/รวม
+      const stRow = document.createElement('div');
+      stRow.className = 'ux-card-status-row';
+      if (statusBadge) {
+        const sbc = statusBadge.cloneNode(true);
+        sbc.removeAttribute('id');
+        stRow.appendChild(sbc);
+      } else {
+        const sTxt = document.createElement('span');
+        sTxt.className = 'badge bg-secondary';
+        sTxt.textContent = cells[11].textContent.trim() || '-';
+        stRow.appendChild(sTxt);
+      }
+      const stock = document.createElement('span');
+      stock.className = 'ux-stock-strip';
+      stock.innerHTML =
+        '<span class="text-muted">BTT</span> <span class="ux-stock-val">' + uxEsc(bttText || '0') + '</span>' +
+        '<span class="text-muted">· TKE</span> <span class="ux-stock-val">' + uxEsc(tkeText || '0') + '</span>' +
+        '<span class="text-muted">· รวม</span> <span class="ux-stock-val text-primary">' + uxEsc(totalText || '0') + '</span>';
+      stRow.appendChild(stock);
+      card.appendChild(stRow);
+
+      // ปุ่มจัดการ (clone ตรงจากแถวจริง เพื่อคงสิทธิ์ ADMIN/IT และ Event เดิม และกรองปุ่ม QR ที่ถูกซ่อนออก)
+      const realBtns = Array.from(cells[12].querySelectorAll('button, a')).filter(function (b) {
+        if (b.hidden) return false;
+        if (!ENABLE_QR && b.dataset.uxQrHidden === '1') return false;
+        if (HIDE_PRINT_QR && b.dataset.uxQrPrintHidden === '1') return false;
+        return getComputedStyle(b).display !== 'none';
+      });
+      if (realBtns.length) {
+        const actions = document.createElement('div');
+        actions.className = 'ux-card-actions';
+        realBtns.forEach(function (rb) {
+          const clone = rb.cloneNode(true);
+          clone.removeAttribute('onclick');
+          clone.removeAttribute('id');
+          clone.addEventListener('click', function (ev) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            rb.click();
+          });
+          actions.appendChild(clone);
+        });
+        card.appendChild(actions);
+      }
+
+      frag.appendChild(card);
+    }
+
+    if (total > shown) {
+      const moreWrap = document.createElement('div');
+      moreWrap.className = 'ux-load-more-wrap';
+      const left = total - shown;
+      const btnMore = document.createElement('button');
+      btnMore.type = 'button';
+      btnMore.className = 'btn btn-outline-primary rounded-pill px-4';
+      btnMore.innerHTML = '<i class="fa-solid fa-angles-down me-1"></i> แสดงเพิ่มอีก ' + Math.min(left, PAGE_STEP) + ' รายการ (เหลือ ' + left + ')';
+      btnMore.addEventListener('click', function () {
+        cardLimit += PAGE_STEP;
+        renderCardGrid();
+      });
+      moreWrap.appendChild(btnMore);
+      frag.appendChild(moreWrap);
+    }
+
+    grid.appendChild(frag);
+  }
+
+  function scheduleAssetSync() {
+    if (syncAssetRaf) return;
+    syncAssetRaf = requestAnimationFrame(function () {
+      syncAssetRaf = null;
+      hideLegacyQrElements();
+      const tbody = document.getElementById('assetTableBody');
+      if (tbody) optimizeTableImages(tbody);
+      if (currentMode === 'cards') renderCardGrid();
+      syncActiveChips();
+    });
+  }
+
+  /* ----- 4. Borrow Modal 2-Column + จัดกลุ่มกล่องแม่-ลูกแบบไม่เบิ้ล ----- */
+  function upgradeBorrowModal() {
+    const modal = document.getElementById('borrowModal');
+    if (!modal) return;
+    modal.classList.add('ux-borrow-upgraded');
+    hideLegacyQrElements();
+
+    const body = modal.querySelector('#borrowForm .modal-body');
+    const cartList = document.getElementById('cartList');
+    if (!body || !cartList) return;
+    body.classList.add('ux-grid');
+
+    // ย้ายกล่องที่มี #cartList ไปคอลัมน์ขวา
+    Array.from(body.children).forEach(function (child) {
+      if (child.contains(cartList)) child.classList.add('ux-cart-col');
+    });
+
+    if (!cartObserver) {
+      cartObserver = new MutationObserver(groupCartBoxes);
+      cartObserver.observe(cartList, { childList: true, subtree: true });
+    }
+    groupCartBoxes();
+  }
+
+  function normBoxCode(s) {
+    const m = /\bTOBOX[-_\s]*(\d+)\b/i.exec(String(s || ''));
+    return m ? 'TOBOX-' + parseInt(m[1], 10) : '';
+  }
+
+  function groupCartBoxes() {
+    const cartList = document.getElementById('cartList');
+    if (!cartList || isGroupingCart) return;
+    isGroupingCart = true;
+    if (cartObserver) cartObserver.disconnect();
+
+    try {
+      // ปรับความคมชัดปุ่ม +/- ทุกปุ่มในตะกร้าเสมอ
+      cartList.querySelectorAll('button').forEach(function (btn) {
+        const t = (btn.textContent || '').trim();
+        const act = btn.dataset.cart;
+        if (t === '+' || t === '-' || t === '−' || act === 'inc' || act === 'dec') {
+          btn.classList.add('ux-qty-btn');
+        }
+      });
+
+      // ถ้า Index.html มีระบบจัดกลุ่มกล่องแม่อัตโนมัติ (#btt-ui-upgrade-js) อยู่แล้ว ห้ามทำซ้ำ
+      if (window.__bttUiUpgraded) return;
+
+      // ล้างสิ่งที่เคยจัดไว้ก่อนจัดใหม่ (ป้องกันซ้ำ 100%)
+      cartList.querySelectorAll('.ux-nested-children').forEach(function (el) { el.remove(); });
+      const items = Array.from(cartList.querySelectorAll('.list-group-item')).filter(function (el) {
+        return !el.classList.contains('bg-warning') && !!el.querySelector('button[data-cart="del"]');
+      });
+      items.forEach(function (el) {
+        el.style.display = '';
+        el.classList.remove('btt-has-children');
+        el.querySelectorAll('[data-ux-qty-hidden="1"]').forEach(function (q) {
+          q.style.display = '';
+          q.removeAttribute('data-ux-qty-hidden');
+        });
+      });
+
+      const parentMap = {};
+      const children = [];
+      const hasHelpers = typeof isBoxCode === 'function' && typeof boxOfCode === 'function';
+
+      items.forEach(function (el) {
+        const txt = (el.innerText || '').trim();
+        const delBtn = el.querySelector('button[data-cart="del"]');
+        const delCode = delBtn ? String(delBtn.dataset.code || '').trim() : '';
+        const isSplit = /แยกชิ้น/.test(txt);
+
+        if (hasHelpers && delCode) {
+          if (isBoxCode(delCode)) {
+            const pk = normBoxCode(delCode);
+            if (pk && !parentMap[pk]) parentMap[pk] = { el: el, delBtn: delBtn, children: [] };
+            return;
+          }
+          const bx = boxOfCode(delCode);
+          if (bx && !isSplit) {
+            const ast = typeof assetByCode === 'function' ? assetByCode(delCode) : null;
+            children.push({
+              el: el,
+              delBtn: delBtn,
+              boxCode: normBoxCode(bx),
+              itemCode: delCode,
+              label: ast ? String(ast[4] || '') : ''
+            });
+            return;
+          }
+        }
+
+        // fallback กรณีไม่มีฟังก์ชันช่วยเหลือจาก Index.html
+        const boxCode = normBoxCode(delCode) || normBoxCode(txt);
+        const hasChildCode = /\b(BTT-TO\d+|TO-\d+)\b/i.test(txt);
+        if (boxCode && (/^TOBOX[-_\s]*\d+$/i.test(delCode) || (!hasChildCode && !isSplit))) {
+          if (!parentMap[boxCode]) parentMap[boxCode] = { el: el, delBtn: delBtn, children: [] };
+        } else if (boxCode && hasChildCode && !isSplit) {
+          const codeMatch = /\b(BTT-TO\d+|TO-\d+)\b/i.exec(txt);
+          const itemCode = delCode || (codeMatch ? codeMatch[1].toUpperCase() : '');
+          const lines = txt.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+          const label = lines.find(function (l) {
+            return l.length > 2 && l.indexOf(itemCode) < 0 && !/TOBOX-\d+/i.test(l) && l !== '+' && l !== '-' && l !== '−';
+          }) || '';
+          children.push({ el: el, delBtn: delBtn, boxCode: boxCode, itemCode: itemCode, label: label });
+        }
+      });
+
+      let nestedCount = 0;
+      children.forEach(function (ch) {
+        if (!parentMap[ch.boxCode]) return;
+        parentMap[ch.boxCode].children.push(ch);
+        ch.el.style.display = 'none';
+        nestedCount++;
+      });
+
+      let parentWithChildren = 0;
+      Object.keys(parentMap).forEach(function (bCode) {
+        const grp = parentMap[bCode];
+        if (!grp.children.length) return;
+        parentWithChildren++;
+        grp.el.classList.add('btt-has-children');
+
+        // ซ่อนปุ่ม - / + และตัวเลขจำนวนตรงกลางของกล่องแม่ (คงปุ่มลบไว้)
+        const decBtn = grp.el.querySelector('button[data-cart="dec"]');
+        const incBtn = grp.el.querySelector('button[data-cart="inc"]');
+        if (decBtn && decBtn.nextElementSibling && decBtn.nextElementSibling !== incBtn) {
+          decBtn.nextElementSibling.style.display = 'none';
+          decBtn.nextElementSibling.setAttribute('data-ux-qty-hidden', '1');
+        }
+        grp.el.querySelectorAll('button').forEach(function (btn) {
+          if (btn === grp.delBtn) return;
+          const act = btn.dataset.cart;
+          const t = (btn.textContent || '').trim();
+          if (t === '+' || t === '-' || t === '−' || act === 'inc' || act === 'dec') {
+            btn.style.display = 'none';
+            btn.setAttribute('data-ux-qty-hidden', '1');
+          }
+        });
+
+        const tree = document.createElement('div');
+        tree.className = 'ux-nested-children';
+        grp.children.forEach(function (ch, idx) {
+          const row = document.createElement('div');
+          row.className = 'ux-nested-child';
+          const prefix = idx === grp.children.length - 1 ? '└─' : '├─';
+          const txtSpan = document.createElement('span');
+          txtSpan.innerHTML =
+            prefix + ' <span class="ux-nested-code">' + uxEsc(ch.itemCode) + '</span> ' + uxEsc(ch.label);
+          row.appendChild(txtSpan);
+
+          if (ch.delBtn) {
+            const xBtn = document.createElement('button');
+            xBtn.type = 'button';
+            xBtn.className = 'ux-nested-del';
+            xBtn.title = 'ไม่เอาชิ้นนี้ไปด้วย';
+            xBtn.textContent = '×';
+            xBtn.addEventListener('click', function (ev) {
+              ev.preventDefault();
+              ev.stopPropagation();
+              ch.delBtn.click();
+            });
+            row.appendChild(xBtn);
+          }
+          tree.appendChild(row);
+        });
+        grp.el.appendChild(tree);
+
+        // เก็บรายชื่อรหัสลูกแบบสดไว้บนปุ่มลบ เพื่อไม่ให้ข้อมูลใน closure ค้าง
+        if (grp.delBtn) {
+          grp.delBtn._uxChildCodes = grp.children.map(function (c) { return c.itemCode; }).filter(Boolean);
+          if (!grp.delBtn.dataset.uxCascade) {
+            grp.delBtn.dataset.uxCascade = '1';
+            grp.delBtn.addEventListener('click', function () {
+              const liveCodes = grp.delBtn._uxChildCodes || [];
+              if (!liveCodes.length) return;
+              // ลบรวดเดียวในรอบเดียวถ้าเข้าถึงตัวแปร cart ของ Index.html ได้
+              if (typeof cart !== 'undefined' && Array.isArray(cart)) {
+                const codeSet = new Set(liveCodes);
+                cart = cart.filter(function (x) { return !codeSet.has(String(x.code || '').trim()); });
+                if (typeof selectedCodes !== 'undefined' && selectedCodes.delete) {
+                  liveCodes.forEach(function (cc) { selectedCodes.delete(cc); });
+                }
+                return;
+              }
+              setTimeout(function () {
+                liveCodes.slice().reverse().forEach(function (cc) {
+                  const remain = Array.from(document.querySelectorAll('#cartList button[data-cart="del"]'))
+                    .find(function (b) { return b.dataset.code === cc; });
+                  if (remain) remain.click();
+                });
+              }, 0);
+            }, true); // capture phase เพื่อตัดลูกก่อน bindCart() สั่ง renderCart()
+          }
+        }
+      });
+
+      // อัปเดตตัวเลขหัวตะกร้า (หักเฉพาะกล่องแม่ที่มีของลูกซ้อนอยู่ด้านใน)
+      if (nestedCount > 0) {
+        const cntEl = document.getElementById('cartCount');
+        if (cntEl) {
+          const sets = items.length - nestedCount;
+          const realTools = items.length - parentWithChildren;
+          cntEl.textContent = sets + ' ชุด · ' + realTools + ' ชิ้น';
+        }
+      }
+    } finally {
+      isGroupingCart = false;
+      if (cartObserver && cartList) {
+        cartObserver.observe(cartList, { childList: true, subtree: true });
+      }
+    }
+  }
+
+  /* ----- 5. Mobile Bottom App Dock ----- */
+  function setupMobileDock() {
+    if (document.getElementById('uxBottomDock')) return;
+    const centerBtnHtml = ENABLE_QR
+      ? '<button type="button" class="ux-dock-btn ux-dock-scan" data-ux-act="scan" aria-label="สแกน QR เบิกด่วน">' +
+          '<i class="fa-solid fa-qrcode"></i>' +
+        '</button>'
+      : '<button type="button" class="ux-dock-btn ux-dock-scan" data-ux-act="search" aria-label="ค้นหาเพื่อเบิก">' +
+          '<i class="fa-solid fa-magnifying-glass"></i>' +
+        '</button>';
+
+    const dock = document.createElement('nav');
+    dock.id = 'uxBottomDock';
+    dock.className = 'ux-bottom-dock';
+    dock.setAttribute('aria-label', 'เมนูลัด');
+    dock.innerHTML =
+      '<button type="button" class="ux-dock-btn active" data-ux-act="tab-assets">' +
+        '<i class="fa-solid fa-boxes-stacked"></i><span>ทะเบียน</span>' +
+      '</button>' +
+      '<button type="button" class="ux-dock-btn" data-ux-act="return">' +
+        '<i class="fa-solid fa-rotate-left"></i><span>คืนของ</span>' +
+        '<span class="ux-dock-badge is-zero" id="uxDockBorrowBadge">0</span>' +
+      '</button>' +
+      centerBtnHtml +
+      '<button type="button" class="ux-dock-btn" data-ux-act="cart">' +
+        '<i class="fa-solid fa-cart-flatbed"></i><span>ตะกร้า</span>' +
+        '<span class="ux-dock-badge is-zero" id="uxDockCartBadge">0</span>' +
+      '</button>' +
+      '<button type="button" class="ux-dock-btn" data-ux-act="ai">' +
+        '<i class="fa-solid fa-robot"></i><span>AI</span>' +
+      '</button>';
+    document.body.appendChild(dock);
+  }
+
+  function runQuickAction(act) {
+    if (act === 'scan' && !ENABLE_QR) act = 'search';
+
+    if (act === 'scan') {
+      if (typeof openBorrowModal === 'function') openBorrowModal(true);
+    } else if (act === 'search') {
+      const btn = document.getElementById('assets-tab');
+      if (btn && !hasClass('assets-tab', 'active')) btn.click();
+      setTimeout(function () {
+        const el = document.getElementById('searchInput');
+        if (el) {
+          try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+          el.focus();
+          el.select();
+        }
+      }, 120);
+    } else if (act === 'cart') {
+      if (typeof openBorrowModal === 'function') openBorrowModal(false);
+    } else if (act === 'ai') {
+      if (typeof openAskAI === 'function') openAskAI();
+    } else if (act === 'tab-assets') {
+      const btn = document.getElementById('assets-tab');
+      if (btn) btn.click();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (act === 'return') {
+      const btn = document.getElementById('borrow-tab');
+      if (btn) btn.click();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setTimeout(function () {
+        if (window.innerWidth > 768) {
+          const bs = document.getElementById('borrowSearch');
+          if (bs) bs.focus();
+        }
+      }, 180);
+    }
+  }
+
+  /* ----- 6. Live Badge Sync (ตะกร้า / กำลังยืม / ตรวจสอบข้อมูล) ----- */
+  function setBadgeCount(elId, num) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    el.textContent = num > 99 ? '99+' : String(num);
+    el.classList.toggle('is-zero', !(num > 0));
+  }
+
+  function upsertTabBadge(tabId, badgeId, num, extraCls) {
+    const tab = document.getElementById(tabId);
+    if (!tab) return;
+    let b = document.getElementById(badgeId);
+    if (!(num > 0)) {
+      if (b) b.remove();
+      return;
+    }
+    if (!b) {
+      b = document.createElement('span');
+      b.id = badgeId;
+      b.className = 'ux-live-badge' + (extraCls ? ' ' + extraCls : '');
+      tab.appendChild(b);
+    }
+    b.textContent = num > 99 ? '99+' : String(num);
+  }
+
+  function syncBadges() {
+    const cartEl = document.getElementById('cartBadge');
+    const cartN = parseInt((cartEl && cartEl.textContent) || '0', 10) || 0;
+    const brwEl = document.getElementById('statBorrowed');
+    const brwN = parseInt((brwEl && brwEl.textContent) || '0', 10) || 0;
+
+    let auditN = 0;
+    const audBody = document.getElementById('auditTableBody');
+    if (audBody) {
+      auditN = Array.from(audBody.rows).filter(function (r) {
+        return r.cells.length >= 3;
+      }).length;
+    }
+
+    setBadgeCount('uxQaCartBadge', cartN);
+    setBadgeCount('uxDockCartBadge', cartN);
+    setBadgeCount('uxQaBorrowBadge', brwN);
+    setBadgeCount('uxDockBorrowBadge', brwN);
+    upsertTabBadge('borrow-tab', 'uxTabBorrowBadge', brwN, '');
+    upsertTabBadge('audit-tab', 'uxTabAuditBadge', auditN, 'ux-badge-danger');
+
+    // Sync Dock active tab state
+    const assetsActive = hasClass('assets-tab', 'active');
+    const borrowActive = hasClass('borrow-tab', 'active');
+    const dockAssets = document.querySelector('#uxBottomDock [data-ux-act="tab-assets"]');
+    const dockRet = document.querySelector('#uxBottomDock [data-ux-act="return"]');
+    if (dockAssets) dockAssets.classList.toggle('active', assetsActive);
+    if (dockRet) dockRet.classList.toggle('active', borrowActive);
+  }
+
+  function scheduleBadgeSync() {
+    if (syncBadgeRaf) return;
+    syncBadgeRaf = requestAnimationFrame(function () {
+      syncBadgeRaf = null;
+      syncBadges();
+      syncActiveChips();
+    });
+  }
+
+  /* ----- 7. Keyboard Shortcuts (/ , Ctrl+K , Esc) ----- */
+  function setupShortcuts() {
+    document.addEventListener('keydown', function (e) {
+      const hasOpenModal = !!document.querySelector('.modal.show, .swal2-container');
+      const tag = (e.target && e.target.tagName) || '';
+      const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable);
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        if (hasOpenModal) return;
+        e.preventDefault();
+        focusActiveSearch();
+        return;
+      }
+      if (e.key === '/' && !isTyping && !hasOpenModal) {
+        e.preventDefault();
+        focusActiveSearch();
+        return;
+      }
+      if (e.key === 'Escape' && !hasOpenModal && isTyping) {
+        if (e.target.id === 'searchInput' && e.target.value) {
+          e.target.value = '';
+          if (typeof filterAssets === 'function') filterAssets();
+          else e.target.dispatchEvent(new Event('input', { bubbles: true }));
+        } else if (e.target.id === 'borrowSearch' && e.target.value) {
+          e.target.value = '';
+          e.target.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      }
+    });
+  }
+
+  function focusActiveSearch() {
+    const borrowOpen = hasClass('borrow-tab', 'active');
+    const el = document.getElementById(borrowOpen ? 'borrowSearch' : 'searchInput');
+    if (el) {
+      el.focus();
+      el.select();
+    }
+  }
+
+  /* ----- Init ----- */
+  function init() {
+    if (typeof window.bttSyncQrFlags === 'function') window.bttSyncQrFlags();
+    wrapBorrowModalGuard();
+    hideLegacyQrElements();
+    enhanceReturnSwal();
+
+    setupHeaderAndQuickActions();
+    setupAssetsWorkspace();
+    setupMobileDock();
+    setupShortcuts();
+
+    // กดปุ่ม Quick Actions / Bottom Dock
+    document.addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-ux-act]');
+      if (btn) {
+        e.preventDefault();
+        runQuickAction(btn.dataset.uxAct);
+      }
+      if (e.target.closest('.stat-click')) {
+        setTimeout(syncActiveChips, 40);
+      }
+    });
+
+    // เมื่อสลับแท็บหรือเปิด Modal
+    document.addEventListener('shown.bs.tab', function () {
+      scheduleBadgeSync();
+    });
+    document.addEventListener('show.bs.modal', function (e) {
+      scheduleQrHide();
+      if (e.target && e.target.id === 'borrowModal') {
+        e.target.classList.add('ux-borrow-upgraded');
+      }
+    });
+    document.addEventListener('shown.bs.modal', function (e) {
+      scheduleQrHide();
+      if (e.target && e.target.id === 'borrowModal') upgradeBorrowModal();
+    });
+
+    // Observer เฉพาะจุดเพื่อความเร็วสูงสุด
+    const tbody = document.getElementById('assetTableBody');
+    if (tbody) {
+      new MutationObserver(scheduleAssetSync).observe(tbody, { childList: true, subtree: true, attributes: true, attributeFilter: ['checked'] });
+    }
+    ['cartBadge', 'statBorrowed', 'auditTableBody'].forEach(function (id) {
+      const el = document.getElementById(id);
+      if (el) new MutationObserver(scheduleBadgeSync).observe(el, { childList: true, characterData: true, subtree: true });
+    });
+
+    // Observer เดียวดูแลทั้งป๊อปอัปคืนอุปกรณ์ และการดักซ่อนปุ่ม QR ที่ถูกสร้างเพิ่มภายหลัง (เช่น กล่องรายละเอียด TOBOX หรือป๊อปอัป)
+    new MutationObserver(function (mutations) {
+      let needSwal = false;
+      let needQr = false;
+      for (let i = 0; i < mutations.length; i++) {
+        const m = mutations[i];
+        if (!m.addedNodes || !m.addedNodes.length) continue;
+        const t = m.target;
+        if (t && t.closest && t.closest('#uxCardGrid, #bttGuideBar, #bttGuideModal, #uxQuickActions, #uxBottomDock, #bttGuideToast')) {
+          continue;
+        }
+        if (t && ((t.closest && t.closest('.swal2-container')) || document.getElementById('rtLoc'))) {
+          needSwal = true;
+        }
+        if (!ENABLE_QR) needQr = true;
+        if (needSwal && (ENABLE_QR || needQr)) break;
+      }
+      if (needSwal) scheduleSwalEnhance();
+      if (needQr) scheduleQrHide();
+    }).observe(document.body, { childList: true, subtree: true });
+
+    if (!ENABLE_QR) {
+      setTimeout(function () {
+        wrapBorrowModalGuard();
+        hideLegacyQrElements();
+      }, 800);
+    }
+
+    scheduleAssetSync();
+    scheduleBadgeSync();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
+
+<!-- === BTT QuickUX: ป้ายทางลัด + แนะนำสำหรับผู้ใช้งานเริ่มต้น === -->
+<style>
+  .btt-shortcut-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+    white-space: nowrap;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #334155;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 999px;
+    padding: 4px 10px;
+    margin-right: 4px;
+  }
+
+  .btt-guide-reopen {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    white-space: nowrap;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #4f46e5;
+    background: #eef2ff;
+    border: 1px solid #c7d2fe;
+    border-radius: 999px;
+    padding: 4px 10px;
+    margin-left: 4px;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.15s;
+  }
+  .btt-guide-reopen:hover {
+    background: #e0e7ff;
+    transform: translateY(-1px);
+  }
+
+  #bttGuideBar {
+    margin: 6px 0 8px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #eef2ff 0%, #f0f9ff 55%, #ecfdf5 100%);
+    border: 1px solid #c7d2fe;
+    box-shadow: 0 2px 8px rgba(79, 70, 229, 0.06);
+    color: #1e293b;
+  }
+
+  .btt-guide-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .btt-guide-title {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #312e81;
+  }
+
+  .btt-guide-badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #ffffff;
+    background: linear-gradient(135deg, #6366f1, #8b5cf6);
+    border-radius: 999px;
+    padding: 2px 8px;
+    letter-spacing: 0.01em;
+  }
+
+  .btt-guide-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btt-guide-btn-link,
+  .btt-guide-btn-close {
+    border: 1px solid #cbd5e1;
+    background: rgba(255, 255, 255, 0.85);
+    color: #334155;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    padding: 3px 10px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .btt-guide-btn-link {
+    color: #4338ca;
+    border-color: #a5b4fc;
+  }
+  .btt-guide-btn-link:hover,
+  .btt-guide-btn-close:hover {
+    background: #ffffff;
+  }
+
+  .btt-guide-steps {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .btt-guide-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    text-align: left;
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    cursor: pointer;
+    color: inherit;
+    transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+  }
+  .btt-guide-step:hover {
+    border-color: #6366f1;
+    box-shadow: 0 3px 10px rgba(99, 102, 241, 0.12);
+    transform: translateY(-1px);
+  }
+
+  .btt-guide-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: #ffffff;
+    background: #4f46e5;
+    margin-top: 1px;
+  }
+  .btt-guide-step[data-step="2"] .btt-guide-num { background: #a855f7; }
+  .btt-guide-step[data-step="3"] .btt-guide-num { background: #d97706; }
+  .btt-guide-step[data-step="4"] .btt-guide-num { background: #059669; }
+
+  .btt-guide-step-txt {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .btt-guide-step-txt strong {
+    font-size: 0.78rem;
+    color: #0f172a;
+    line-height: 1.25;
+  }
+  .btt-guide-step-txt span {
+    font-size: 0.7rem;
+    color: #64748b;
+    line-height: 1.3;
+    margin-top: 2px;
+  }
+
+  .btt-guide-pulse {
+    animation: bttGuidePulse 0.75s ease-in-out 3;
+    outline: 3px solid #6366f1 !important;
+    outline-offset: 2px !important;
+  }
+  @keyframes bttGuidePulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.55); }
+    50% { box-shadow: 0 0 0 8px rgba(99, 102, 241, 0); }
+  }
+
+  #bttGuideToast {
+    position: fixed;
+    left: 50%;
+    bottom: 84px;
+    transform: translateX(-50%) translateY(16px);
+    background: #0f172a;
+    color: #f8fafc;
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 9px 16px;
+    border-radius: 999px;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.35);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 99999;
+    max-width: 92vw;
+    text-align: center;
+  }
+  #bttGuideToast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Modal คู่มือย่อ */
+  #bttGuideModal {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 99998;
+  }
+  #bttGuideModal.open { display: flex; }
+
+  .btt-modal-card {
+    width: 100%;
+    max-width: 560px;
+    max-height: 86vh;
+    overflow-y: auto;
+    border-radius: 18px;
+    background: #ffffff;
+    color: #1e293b;
+    padding: 18px 20px;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.35);
+  }
+  .btt-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #e2e8f0;
+    margin-bottom: 12px;
+  }
+  .btt-modal-head h3 {
+    margin: 0;
+    font-size: 1.02rem;
+    font-weight: 800;
+    color: #0f172a;
+  }
+  .btt-modal-close {
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #334155;
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+  .btt-modal-sec {
+    margin-bottom: 12px;
+  }
+  .btt-modal-sec h4 {
+    margin: 0 0 6px;
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: #3730a3;
+  }
+  .btt-modal-list {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 0.8rem;
+    line-height: 1.55;
+    color: #334155;
+  }
+  .btt-modal-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    font-size: 0.78rem;
+  }
+  .btt-modal-chip-desc {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 6px 8px;
+  }
+  .btt-modal-kbd {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 5px;
+    border: 1px solid #cbd5e1;
+    background: #f1f5f9;
+    font-family: monospace;
+    font-size: 0.75rem;
+  }
+
+  /* Responsive */
+  @media (max-width: 992px) {
+    .btt-guide-steps {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 576px) {
+    .btt-guide-steps {
+      grid-template-columns: 1fr;
+    }
+    .btt-modal-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* รองรับ Dark Mode */
+  [data-bs-theme="dark"] .btt-shortcut-label,
+  [data-theme="dark"] .btt-shortcut-label,
+  body.dark-mode .btt-shortcut-label,
+  body.dark .btt-shortcut-label,
+  html.dark .btt-shortcut-label {
+    background: #1e293b;
+    border-color: #334155;
+    color: #e2e8f0;
+  }
+  [data-bs-theme="dark"] .btt-guide-reopen,
+  [data-theme="dark"] .btt-guide-reopen,
+  body.dark-mode .btt-guide-reopen,
+  body.dark .btt-guide-reopen,
+  html.dark .btt-guide-reopen {
+    background: rgba(99, 102, 241, 0.2);
+    border-color: rgba(129, 140, 248, 0.45);
+    color: #c7d2fe;
+  }
+  [data-bs-theme="dark"] #bttGuideBar,
+  [data-theme="dark"] #bttGuideBar,
+  body.dark-mode #bttGuideBar,
+  body.dark #bttGuideBar,
+  html.dark #bttGuideBar {
+    background: linear-gradient(135deg, rgba(30, 41, 59, 0.96), rgba(30, 27, 75, 0.92));
+    border-color: rgba(129, 140, 248, 0.35);
+    color: #e2e8f0;
+  }
+  [data-bs-theme="dark"] .btt-guide-title,
+  [data-theme="dark"] .btt-guide-title,
+  body.dark-mode .btt-guide-title,
+  body.dark .btt-guide-title,
+  html.dark .btt-guide-title {
+    color: #e0e7ff;
+  }
+  [data-bs-theme="dark"] .btt-guide-step,
+  [data-theme="dark"] .btt-guide-step,
+  body.dark-mode .btt-guide-step,
+  body.dark .btt-guide-step,
+  html.dark .btt-guide-step {
+    background: rgba(15, 23, 42, 0.72);
+    border-color: rgba(148, 163, 184, 0.25);
+  }
+  [data-bs-theme="dark"] .btt-guide-step-txt strong,
+  [data-theme="dark"] .btt-guide-step-txt strong,
+  body.dark-mode .btt-guide-step-txt strong,
+  body.dark .btt-guide-step-txt strong,
+  html.dark .btt-guide-step-txt strong {
+    color: #f1f5f9;
+  }
+  [data-bs-theme="dark"] .btt-guide-step-txt span,
+  [data-theme="dark"] .btt-guide-step-txt span,
+  body.dark-mode .btt-guide-step-txt span,
+  body.dark .btt-guide-step-txt span,
+  html.dark .btt-guide-step-txt span {
+    color: #94a3b8;
+  }
+  [data-bs-theme="dark"] .btt-guide-btn-link,
+  [data-bs-theme="dark"] .btt-guide-btn-close,
+  [data-theme="dark"] .btt-guide-btn-link,
+  [data-theme="dark"] .btt-guide-btn-close,
+  body.dark-mode .btt-guide-btn-link,
+  body.dark-mode .btt-guide-btn-close,
+  body.dark .btt-guide-btn-link,
+  body.dark .btt-guide-btn-close {
+    background: rgba(15, 23, 42, 0.75);
+    border-color: #475569;
+    color: #e2e8f0;
+  }
+  [data-bs-theme="dark"] .btt-guide-btn-link:hover,
+  [data-bs-theme="dark"] .btt-guide-btn-close:hover,
+  [data-theme="dark"] .btt-guide-btn-link:hover,
+  [data-theme="dark"] .btt-guide-btn-close:hover,
+  body.dark-mode .btt-guide-btn-link:hover,
+  body.dark-mode .btt-guide-btn-close:hover,
+  body.dark .btt-guide-btn-link:hover,
+  body.dark .btt-guide-btn-close:hover {
+    background: rgba(30, 41, 59, 0.95);
+  }
+  [data-bs-theme="dark"] .btt-modal-card,
+  [data-theme="dark"] .btt-modal-card,
+  body.dark-mode .btt-modal-card,
+  body.dark .btt-modal-card {
+    background: #0f172a;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+  }
+  [data-bs-theme="dark"] .btt-modal-head,
+  [data-theme="dark"] .btt-modal-head,
+  body.dark-mode .btt-modal-head,
+  body.dark .btt-modal-head {
+    border-bottom-color: #334155;
+  }
+  [data-bs-theme="dark"] .btt-modal-head h3,
+  [data-theme="dark"] .btt-modal-head h3,
+  body.dark-mode .btt-modal-head h3,
+  body.dark .btt-modal-head h3 {
+    color: #f8fafc;
+  }
+  [data-bs-theme="dark"] .btt-modal-close,
+  [data-theme="dark"] .btt-modal-close,
+  body.dark-mode .btt-modal-close,
+  body.dark .btt-modal-close {
+    background: #1e293b;
+    border-color: #475569;
+    color: #e2e8f0;
+  }
+  [data-bs-theme="dark"] .btt-modal-sec h4,
+  [data-theme="dark"] .btt-modal-sec h4,
+  body.dark-mode .btt-modal-sec h4,
+  body.dark .btt-modal-sec h4 {
+    color: #a5b4fc;
+  }
+  [data-bs-theme="dark"] .btt-modal-list,
+  [data-theme="dark"] .btt-modal-list,
+  body.dark-mode .btt-modal-list,
+  body.dark .btt-modal-list {
+    color: #cbd5e1;
+  }
+  [data-bs-theme="dark"] .btt-modal-chip-desc,
+  [data-theme="dark"] .btt-modal-chip-desc,
+  body.dark-mode .btt-modal-chip-desc,
+  body.dark .btt-modal-chip-desc {
+    background: #1e293b;
+    border-color: #334155;
+  }
+  [data-bs-theme="dark"] .btt-modal-kbd,
+  [data-theme="dark"] .btt-modal-kbd,
+  body.dark-mode .btt-modal-kbd,
+  body.dark .btt-modal-kbd {
+    background: #1e293b;
+    border-color: #475569;
+    color: #f1f5f9;
+  }
+</style>
+
+<script>
+(function () {
+  var ENABLE_QR = window.BTT_ENABLE_QR !== false;
+  var STORAGE_KEY = 'btt_beginner_guide_hidden_v1';
+  var toastTimer = null;
+
+  function isHiddenPref() {
+    try { return localStorage.getItem(STORAGE_KEY) === '1'; }
+    catch (e) { return false; }
+  }
+  function setHiddenPref(val) {
+    try { localStorage.setItem(STORAGE_KEY, val ? '1' : '0'); }
+    catch (e) {}
+  }
+
+  function showToast(msg) {
+    var t = document.getElementById('bttGuideToast');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'bttGuideToast';
+      document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    t.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2800);
+  }
+
+  function pulseTarget(el, msg) {
+    if (!el) {
+      showToast(msg || 'ไม่พบปุ่มปลายทางในหน้านี้');
+      return;
+    }
+    try {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (e) {}
+    el.classList.remove('btt-guide-pulse');
+    void el.offsetWidth;
+    el.classList.add('btt-guide-pulse');
+    setTimeout(function () { el.classList.remove('btt-guide-pulse'); }, 2400);
+    if (msg) showToast(msg);
+  }
+
+  function findUserSelect() {
+    var selects = document.querySelectorAll('select');
+    for (var i = 0; i < selects.length; i++) {
+      var s = selects[i];
+      if (s.offsetParent === null) continue;
+      if ((s.textContent || '').indexOf('เลือกชื่อผู้ใช้งาน') >= 0) return s;
+    }
+    return null;
+  }
+
+  function findSearchInput() {
+    var inputs = document.querySelectorAll('input[type="search"], input[type="text"], input:not([type])');
+    for (var i = 0; i < inputs.length; i++) {
+      var inp = inputs[i];
+      if (inp.offsetParent === null) continue;
+      if ((inp.getAttribute('placeholder') || '').indexOf('ค้นหา') >= 0) return inp;
+    }
+    return null;
+  }
+
+  function findClickableByText(pattern) {
+    var nodes = document.querySelectorAll('button, a, [role="button"], div, span');
+    var best = null;
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (el.closest && el.closest('#bttGuideBar, #bttGuideModal')) continue;
+      if (el.offsetParent === null) continue;
+      var txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!txt || txt.length > 60) continue;
+      if (pattern.test(txt)) {
+        best = el;
+        if (el.tagName === 'BUTTON' || el.tagName === 'A' || el.getAttribute('role') === 'button') {
+          return el;
+        }
+      }
+    }
+    return best;
+  }
+
+  function findChipAnchors() {
+    var candidates = document.querySelectorAll('button, a, span, div');
+    for (var i = 0; i < candidates.length; i++) {
+      var el = candidates[i];
+      if (el.closest && el.closest('#bttGuideBar, #bttGuideModal')) continue;
+      var tag = el.tagName;
+      if (tag === 'SCRIPT' || tag === 'STYLE') continue;
+      var txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!/^ทั้งหมด(?:\s*\d+)?$/.test(txt)) continue;
+
+      var cur = el.parentElement;
+      for (var d = 0; d < 4 && cur && cur !== document.body; d++) {
+        var cTxt = cur.textContent || '';
+        if (
+          cTxt.length < 320 &&
+          cTxt.indexOf('พร้อมใช้') >= 0 &&
+          cTxt.indexOf('กำลังยืม') >= 0 &&
+          cTxt.indexOf('เฉพาะกล่อง') >= 0
+        ) {
+          var firstChip = el;
+          while (firstChip.parentElement && firstChip.parentElement !== cur) {
+            firstChip = firstChip.parentElement;
+          }
+          var outerRow = cur;
+          if (cur.parentElement && cur.parentElement !== document.body) {
+            var pTxt = cur.parentElement.textContent || '';
+            if (pTxt.length < 420 && pTxt.indexOf('ตาราง') >= 0 && pTxt.indexOf('การ์ด') >= 0) {
+              outerRow = cur.parentElement;
+            }
+          }
+          return { chipRow: cur, firstChip: firstChip, outerRow: outerRow };
+        }
+        cur = cur.parentElement;
+      }
+    }
+    return null;
+  }
+
+  function openGuideModal() {
+    var modal = document.getElementById('bttGuideModal');
+    if (!modal) {
+      var step2ModalHtml = ENABLE_QR
+        ? '<li><strong>เบิกของ</strong> กดปุ่มม่วง <strong>สแกน QR เบิกด่วน</strong>, กด <strong>เบิก</strong> ในแถบ <strong>เบิกยกกล่องด่วน:</strong> หรือกดปุ่ม <strong>เบิก</strong> ท้ายรายการ แล้วกดยืนยันในตะกร้า</li>'
+        : '<li><strong>เบิกของ</strong> กดปุ่มม่วง <strong>ค้นหาเพื่อเบิก</strong>, กด <strong>เบิก</strong> ในแถบ <strong>เบิกยกกล่องด่วน:</strong> หรือกดปุ่ม <strong>เบิก</strong> ท้ายรายการ แล้วกดยืนยันในตะกร้า</li>';
+
+      var step3ModalHtml = ENABLE_QR
+        ? '<li><strong>คืนของ</strong> กดการ์ดหรือแท็บ <strong>คืนอุปกรณ์</strong> แล้วกดคืนจากรายการที่ยืมอยู่ (หรือสแกน QR ที่ตัวอุปกรณ์)</li>'
+        : '<li><strong>คืนของ</strong> กดการ์ดหรือแท็บ <strong>คืนอุปกรณ์</strong> แล้วกดคืนจากรายการที่ยืมอยู่</li>';
+
+      var troubleFirstHtml = ENABLE_QR
+        ? '<li><strong>กล้องสแกนไม่เปิด / จอดำ</strong> — กดอนุญาต (Allow) สิทธิ์กล้องบนเบราว์เซอร์ และตรวจสอบว่าลิงก์ขึ้นต้นด้วย https://</li>'
+        : '<li><strong>หาเครื่องมือไม่เจอ</strong> — กด <span class="btt-modal-kbd">Esc</span> เพื่อล้างคำค้น และเช็กว่าตัวกรอง <strong>ทางลัด:</strong>, หมวดหมู่ หรือกล่องค้างอยู่ที่ตัวเลือกอื่นหรือไม่</li>';
+
+      modal = document.createElement('div');
+      modal.id = 'bttGuideModal';
+      modal.innerHTML =
+        '<div class="btt-modal-card" role="dialog" aria-modal="true" aria-label="คู่มือสำหรับผู้ใช้งานเริ่มต้น">' +
+          '<div class="btt-modal-head">' +
+            '<h3>คู่มือทางลัดสำหรับผู้ใช้งานเริ่มต้น</h3>' +
+            '<button type="button" class="btt-modal-close" aria-label="ปิด">×</button>' +
+          '</div>' +
+          '<div class="btt-modal-sec">' +
+            '<h4>4 ขั้นตอนหลักหน้างาน</h4>' +
+            '<ol class="btt-modal-list">' +
+              '<li><strong>เลือกชื่อผู้ใช้งาน</strong> ที่ช่องมุมซ้ายบน (หากยังไม่มีชื่อ กดปุ่ม <strong>+ เพิ่มชื่อ</strong>) เพื่อบันทึกประวัติทุกครั้ง</li>' +
+              step2ModalHtml +
+              step3ModalHtml +
+              '<li><strong>ค้นหาและสลับมุมมอง</strong> กด <span class="btt-modal-kbd">/</span> หรือ <span class="btt-modal-kbd">Ctrl+K</span> เพื่อค้นหาทันที, กด <span class="btt-modal-kbd">Esc</span> ล้างคำค้น, สลับ <strong>ตาราง ↔ การ์ด</strong> มุมขวาบนมือถือ</li>' +
+            '</ol>' +
+          '</div>' +
+          '<div class="btt-modal-sec">' +
+            '<h4>ความหมายป้าย “ทางลัด:” (ปุ่มกรองสถานะ)</h4>' +
+            '<div class="btt-modal-grid">' +
+              '<div class="btt-modal-chip-desc"><strong>ทั้งหมด</strong> — แสดงอุปกรณ์ทุกรายการ</div>' +
+              '<div class="btt-modal-chip-desc"><strong>พร้อมใช้</strong> — พร้อมหยิบเบิกได้ทันที</div>' +
+              '<div class="btt-modal-chip-desc"><strong>กำลังยืม</strong> — ของที่ยังไม่ถูกนำมาคืน</div>' +
+              '<div class="btt-modal-chip-desc"><strong>ชำรุด / ส่งซ่อม</strong> — ของงดเบิกชั่วคราว</div>' +
+              '<div class="btt-modal-chip-desc"><strong>สต็อกต่ำ</strong> — รายการที่ต้องเตรียมสั่งเพิ่ม</div>' +
+              '<div class="btt-modal-chip-desc"><strong>เฉพาะกล่อง</strong> — ดูเฉพาะชุดกล่อง TOBOX</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="btt-modal-sec" style="margin-bottom:0">' +
+            '<h4>ติดปัญหาพบบ่อย</h4>' +
+            '<ul class="btt-modal-list">' +
+              troubleFirstHtml +
+              '<li><strong>ขึ้นเตือนคืนได้เฉพาะผู้เบิก</strong> — เลือกชื่อผู้คืนให้ตรงกับผู้เบิกเดิม หรือแจ้งแอดมินทำรายการคืนแทน</li>' +
+            '</ul>' +
+          '</div>' +
+        '</div>';
+      modal.addEventListener('click', function (ev) {
+        if (ev.target === modal || ev.target.classList.contains('btt-modal-close')) {
+          modal.classList.remove('open');
+        }
+      });
+      document.body.appendChild(modal);
+    }
+    modal.classList.add('open');
+  }
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') {
+      var modal = document.getElementById('bttGuideModal');
+      if (modal && modal.classList.contains('open')) modal.classList.remove('open');
+    }
+  });
+
+  function syncVisibility() {
+    var bar = document.getElementById('bttGuideBar');
+    var reopen = document.getElementById('bttGuideReopen');
+    var hidden = isHiddenPref();
+    if (bar) bar.style.display = hidden ? 'none' : '';
+    if (reopen) reopen.style.display = hidden ? 'inline-flex' : 'none';
+  }
+
+  function buildGuideBar() {
+    var step2Title = ENABLE_QR ? 'สแกน QR / เบิกของ' : 'เลือกของ / เบิกยกกล่อง';
+    var step2Desc = ENABLE_QR
+      ? 'เบิกชิ้นเดี่ยว หรือกดเบิกยกกล่องด้านล่าง'
+      : 'กดเบิกท้ายรายการ หรือเบิกยกกล่องด้านล่าง';
+
+    var bar = document.createElement('div');
+    bar.id = 'bttGuideBar';
+    bar.innerHTML =
+      '<div class="btt-guide-head">' +
+        '<div class="btt-guide-title">' +
+          '<span class="btt-guide-badge">ทางลัดมือใหม่</span>' +
+          '<span>แนะนำสำหรับผู้ใช้งานเริ่มต้น (กดเลือกขั้นตอนเพื่อชี้ตำแหน่งปุ่มจริง)</span>' +
+        '</div>' +
+        '<div class="btt-guide-actions">' +
+          '<button type="button" class="btt-guide-btn-link" data-action="manual">? คู่มือย่อ</button>' +
+          '<button type="button" class="btt-guide-btn-close" data-action="hide">× ซ่อน</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="btt-guide-steps">' +
+        '<button type="button" class="btt-guide-step" data-step="1">' +
+          '<span class="btt-guide-num">1</span>' +
+          '<span class="btt-guide-step-txt">' +
+            '<strong>เลือกชื่อของคุณ</strong>' +
+            '<span>ช่องมุมซ้ายบน หรือกด + เพิ่มชื่อ</span>' +
+          '</span>' +
+        '</button>' +
+        '<button type="button" class="btt-guide-step" data-step="2">' +
+          '<span class="btt-guide-num">2</span>' +
+          '<span class="btt-guide-step-txt">' +
+            '<strong>' + step2Title + '</strong>' +
+            '<span>' + step2Desc + '</span>' +
+          '</span>' +
+        '</button>' +
+        '<button type="button" class="btt-guide-step" data-step="3">' +
+          '<span class="btt-guide-num">3</span>' +
+          '<span class="btt-guide-step-txt">' +
+            '<strong>คืนอุปกรณ์</strong>' +
+            '<span>เปิดการ์ดคืนอุปกรณ์ แล้วกดคืนรายการ</span>' +
+          '</span>' +
+        '</button>' +
+        '<button type="button" class="btt-guide-step" data-step="4">' +
+          '<span class="btt-guide-num">4</span>' +
+          '<span class="btt-guide-step-txt">' +
+            '<strong>กรองไวด้วยป้ายทางลัด</strong>' +
+            '<span>กดชิปด้านล่าง หรือกด / เพื่อค้นหา</span>' +
+          '</span>' +
+        '</button>' +
+      '</div>';
+
+    bar.addEventListener('click', function (ev) {
+      var btn = ev.target.closest('button');
+      if (!btn) return;
+      var action = btn.getAttribute('data-action');
+      if (action === 'manual') { openGuideModal(); return; }
+      if (action === 'hide') {
+        setHiddenPref(true);
+        syncVisibility();
+        showToast('ซ่อนแถบแนะนำแล้ว กดปุ่ม "? เริ่มต้น" ข้างป้ายทางลัดเพื่อเปิดใหม่ได้ครับ');
+        return;
+      }
+      var step = btn.getAttribute('data-step');
+      if (step === '1') {
+        var sel = findUserSelect();
+        pulseTarget(sel, 'เลือกชื่อผู้ใช้งานที่ช่องกระพริบ (ถ้าไม่มีชื่อ กด + เพิ่มชื่อ)');
+        if (sel) sel.focus();
+      } else if (step === '2') {
+        if (ENABLE_QR) {
+          var scanBtn = findClickableByText(/สแกน\s*QR\s*เบิกด่วน/);
+          pulseTarget(scanBtn, 'กดปุ่มสีม่วงที่กระพริบ เพื่อสแกน QR เบิกด่วน หรือเลือกกล่องด้านล่าง');
+        } else {
+          var boxStrip = document.getElementById('quickBoxStrip');
+          var target = (boxStrip && boxStrip.offsetParent !== null)
+            ? boxStrip
+            : (findClickableByText(/^เบิก\s*\/\s*ยืม$/) || document.querySelector('[data-ux-act="search"]'));
+          pulseTarget(target, 'กดปุ่ม "เบิก" ในแถบกล่อง หรือเลือกอุปกรณ์แล้วกดปุ่มเบิก/ยืม');
+        }
+      } else if (step === '3') {
+        var retBtn = findClickableByText(/^คืนอุปกรณ์\s*\/?\s*ประวัติ/) || findClickableByText(/^คืนอุปกรณ์/);
+        pulseTarget(retBtn, 'กดปุ่มที่กระพริบ เพื่อดูรายการค้างยืมและทำรายการคืน');
+      } else if (step === '4') {
+        var inp = findSearchInput();
+        pulseTarget(inp, 'พิมพ์รหัส ชื่ออุปกรณ์ หรือกล่องที่นี่ (คีย์ลัด / หรือ Esc เพื่อล้าง)');
+        if (inp) inp.focus();
+      }
+    });
+    return bar;
+  }
+
+  function injectOnce() {
+    var anchors = findChipAnchors();
+    if (!anchors) return false;
+
+    if (!document.getElementById('bttShortcutLabel')) {
+      var label = document.createElement('span');
+      label.id = 'bttShortcutLabel';
+      label.className = 'btt-shortcut-label';
+      label.title = 'ทางลัดกรองสถานะอุปกรณ์แบบกดครั้งเดียว';
+      label.textContent = 'ทางลัด:';
+      anchors.chipRow.insertBefore(label, anchors.firstChip);
+    }
+
+    if (!document.getElementById('bttGuideReopen')) {
+      var reopen = document.createElement('button');
+      reopen.id = 'bttGuideReopen';
+      reopen.type = 'button';
+      reopen.className = 'btt-guide-reopen';
+      reopen.textContent = '? เริ่มต้น';
+      reopen.title = 'แสดงแถบแนะนำสำหรับผู้ใช้งานเริ่มต้น';
+      reopen.addEventListener('click', function () {
+        setHiddenPref(false);
+        syncVisibility();
+      });
+      anchors.chipRow.appendChild(reopen);
+    }
+
+    if (!document.getElementById('bttGuideBar')) {
+      var bar = buildGuideBar();
+      anchors.outerRow.parentNode.insertBefore(bar, anchors.outerRow);
+    }
+
+    syncVisibility();
+    return true;
+  }
+
+  function boot() {
+    if (injectOnce()) return;
+    var tries = 0;
+    var mo = new MutationObserver(function () {
+      tries++;
+      if (injectOnce() || tries > 60) {
+        mo.disconnect();
+      }
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+    setTimeout(function () { injectOnce(); }, 800);
+    setTimeout(function () { injectOnce(); }, 2000);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();
+</script>
+<!-- === BTT Fix: กันกล่อง "กำลังโหลด..." ค้างบนมือถือ === -->
+<script id="btt-loading-watchdog">
+(function () {
+  if (window.__bttLoadingWatchdog) return;
+  window.__bttLoadingWatchdog = true;
+
+  var LOADING_RE = /^\s*กำลังโหลด(?:ข้อมูล)?(?:\s*\.\.\.|\s*…)?\s*$/;
+  var readySince = 0;
+  var openedSince = 0;
+
+  function isRealDataRendered() {
+    var tbody = document.getElementById('assetTableBody');
+    var hasRows = !!(tbody && tbody.rows && tbody.rows.length > 0 && tbody.rows[0].cells.length >= 10);
+    var totalEl = document.getElementById('statTotal');
+    var totalNum = parseInt((totalEl && totalEl.textContent) || '0', 10) || 0;
+    return hasRows || totalNum > 0;
+  }
+
+  function forceCloseSwal() {
+    try {
+      if (window.Swal && typeof window.Swal.close === 'function') {
+        window.Swal.close();
+      }
+    } catch (e) {}
+
+    setTimeout(function () {
+      document.querySelectorAll('.swal2-container').forEach(function (c) {
+        var title = c.querySelector('.swal2-title');
+        if (title && LOADING_RE.test(title.textContent || '')) {
+          c.remove();
+        }
+      });
+      if (!document.querySelector('.swal2-container')) {
+        document.body.classList.remove('swal2-shown', 'swal2-height-auto');
+        document.documentElement.classList.remove('swal2-shown', 'swal2-height-auto');
+        document.body.style.overflow = '';
+        document.body.style.paddingRight = '';
+      }
+    }, 120);
+  }
+
+  setInterval(function () {
+    var container = document.querySelector('.swal2-container');
+    if (!container) {
+      readySince = 0;
+      openedSince = 0;
+      return;
+    }
+
+    var titleEl = container.querySelector('.swal2-title');
+    if (!titleEl || !LOADING_RE.test(titleEl.textContent || '')) {
+      readySince = 0;
+      openedSince = 0;
+      return;
+    }
+
+    var now = Date.now();
+    if (!openedSince) openedSince = now;
+
+    // ถ้าตาราง/ตัวเลขขึ้นแล้วเกิน 3 วินาที ให้ปิดกล่องโหลดอัตโนมัติ
+    if (isRealDataRendered()) {
+      if (!readySince) readySince = now;
+      if (now - readySince >= 3000) {
+        forceCloseSwal();
+        readySince = 0;
+        openedSince = 0;
+        return;
+      }
+    } else {
+      readySince = 0;
+    }
+
+    // ถ้าค้างนานเกิน 4 วินาที ให้ขึ้นปุ่มแตะปิดเอง
+    if (now - openedSince >= 4000 && !container.querySelector('.btt-wd-hint')) {
+      var popup = container.querySelector('.swal2-popup');
+      if (popup) {
+        var hint = document.createElement('button');
+        hint.type = 'button';
+        hint.className = 'btt-wd-hint';
+        hint.textContent = 'แตะที่นี่เพื่อปิดหน้าต่างโหลด';
+        hint.style.cssText = 'margin-top:10px;padding:6px 14px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:12px;cursor:pointer;';
+        hint.onclick = forceCloseSwal;
+        popup.appendChild(hint);
+      }
+    }
+  }, 500);
+})();
+</script>
